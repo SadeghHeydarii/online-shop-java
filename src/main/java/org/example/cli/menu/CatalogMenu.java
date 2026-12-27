@@ -9,6 +9,7 @@ import org.example.cli.io.InputReader;
 import org.example.cli.io.OutputWriter;
 import org.example.cli.io.TerminalIO;
 import org.example.cli.view.ProductTablePrinter;
+import org.example.exception.DataAccessException;
 import org.example.exception.ShopException;
 import org.example.model.entity.Product;
 import org.example.model.vo.Category;
@@ -94,6 +95,8 @@ public class CatalogMenu {
                 return;
             } catch (ShopException | IllegalArgumentException e) {
                 out.printError(e.getMessage());
+            } catch (DataAccessException e) {
+                out.printError("Storage error while accessing catalog data: " + e.getMessage());
             }
         }
     }
@@ -103,7 +106,11 @@ public class CatalogMenu {
      */
     public void handleBrowseProducts() {
         out.printHeader("Active Products Catalog");
-        tablePrinter.printProducts(catalogQuery.getAllActiveProducts());
+        try {
+            tablePrinter.printProducts(catalogQuery.getAllActiveProducts());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing catalog data: " + e.getMessage());
+        }
     }
 
     /**
@@ -116,6 +123,8 @@ public class CatalogMenu {
             tablePrinter.printProducts(catalogQuery.searchProducts(keyword));
         } catch (ShopException | IllegalArgumentException e) {
             out.printError(e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing catalog data: " + e.getMessage());
         }
     }
 
@@ -150,6 +159,8 @@ public class CatalogMenu {
             tablePrinter.printProducts(results);
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Invalid filter criteria: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing catalog data: " + e.getMessage());
         }
     }
 
@@ -192,6 +203,8 @@ public class CatalogMenu {
             }
         } catch (ShopException e) {
             out.printError("Product not found: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing catalog data: " + e.getMessage());
         }
     }
 
@@ -200,7 +213,13 @@ public class CatalogMenu {
      */
     public void handleBrowseCategories() {
         out.printHeader("Active Categories");
-        List<Category> categories = catalogQuery.getActiveCategories();
+        List<Category> categories;
+        try {
+            categories = catalogQuery.getActiveCategories();
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing catalog data: " + e.getMessage());
+            return;
+        }
         if (categories.isEmpty()) {
             out.printInfo("No active categories available");
             return;
@@ -214,20 +233,23 @@ public class CatalogMenu {
                 tablePrinter.printProducts(catalogQuery.getProductsByCategory(categoryId));
             } catch (ShopException | IllegalArgumentException e) {
                 out.printError(e.getMessage());
+            } catch (DataAccessException e) {
+                out.printError("Storage error while accessing catalog data: " + e.getMessage());
             }
         }
     }
 
     private BigDecimal parseOptionalPrice(String prompt, String boundLabel) {
-        String raw = in.readLine(prompt);
-        if (raw.isBlank()) {
-            return null;
-        }
-        try {
-            return new BigDecimal(raw);
-        } catch (NumberFormatException e) {
-            out.printWarning("Invalid " + boundLabel + " price format. Ignoring " + boundLabel + " price filter.");
-            return null;
+        while (true) {
+            String raw = in.readLine(prompt);
+            if (raw.isBlank()) {
+                return null;
+            }
+            try {
+                return new BigDecimal(raw);
+            } catch (NumberFormatException e) {
+                out.printWarning("Invalid " + boundLabel + " price format. Please enter a valid number or leave blank.");
+            }
         }
     }
 }

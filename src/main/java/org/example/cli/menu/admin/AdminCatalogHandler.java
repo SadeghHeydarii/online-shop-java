@@ -7,6 +7,7 @@ import java.util.Objects;
 import org.example.cli.io.InputReader;
 import org.example.cli.io.OutputWriter;
 import org.example.cli.view.ProductTablePrinter;
+import org.example.exception.DataAccessException;
 import org.example.exception.ShopException;
 import org.example.model.entity.Product;
 import org.example.model.vo.Money;
@@ -47,7 +48,13 @@ public class AdminCatalogHandler {
 
     public void handleViewAllProducts() {
         out.printHeader("Catalog Products List");
-        List<Product> products = catalogAdmin.getAllProducts();
+        List<Product> products;
+        try {
+            products = catalogAdmin.getAllProducts();
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing catalog data: " + e.getMessage());
+            return;
+        }
         if (products.isEmpty()) {
             out.printInfo("No products currently in catalog.");
             return;
@@ -69,6 +76,8 @@ public class AdminCatalogHandler {
             out.printSuccess("Product '" + name + "' successfully created and added to catalog!");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Failed to add product: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing catalog data: " + e.getMessage());
         }
     }
 
@@ -95,6 +104,8 @@ public class AdminCatalogHandler {
             out.printSuccess("Product '" + productId + "' updated successfully.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Product update failed: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing catalog data: " + e.getMessage());
         }
     }
 
@@ -116,6 +127,8 @@ public class AdminCatalogHandler {
             }
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Product not found: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing catalog data: " + e.getMessage());
         }
     }
 
@@ -148,6 +161,8 @@ public class AdminCatalogHandler {
             out.printSuccess("Stock adjusted successfully! New available stock: " + updated.getAvailableStock() + " units.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Inventory adjustment failed: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing catalog data: " + e.getMessage());
         }
     }
 
@@ -161,6 +176,8 @@ public class AdminCatalogHandler {
             out.printSuccess("Product images updated.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Image update failed: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing catalog data: " + e.getMessage());
         }
     }
 
