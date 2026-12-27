@@ -96,8 +96,7 @@ public class CatalogQueryService implements CatalogQueryUseCase, ProductAvailabi
 
     @Override
     public List<Category> getActiveCategories() {
-        return categoryRepository.findAll().stream()
-                .filter(Category::active)
+        return categoryRepository.findAllActive().stream()
                 .sorted(Comparator.comparing(Category::name).thenComparing(Category::id))
                 .toList();
     }

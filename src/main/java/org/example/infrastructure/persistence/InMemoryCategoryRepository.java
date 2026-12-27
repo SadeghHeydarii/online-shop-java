@@ -38,8 +38,10 @@ public class InMemoryCategoryRepository implements CategoryRepository {
     }
 
     @Override
-    public List<Category> findAll() {
-        return List.copyOf(store.values());
+    public List<Category> findAllActive() {
+        return store.values().stream()
+                .filter(Category::active)
+                .toList();
     }
 
     @Override
