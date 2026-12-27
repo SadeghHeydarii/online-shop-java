@@ -144,7 +144,7 @@ class SubmissionRegressionTest {
     private final OrderFulfillmentService fulfillmentService = new OrderFulfillmentService(
             orderRepository, snapshotRepository, catalogManagementService);
     private final ReviewService reviewService = new ReviewService(
-            reviewRepository, catalogQueryService, checkoutService, idGenerator, clock);
+            reviewRepository, productRepository, checkoutService, idGenerator, clock);
 
     private User alice;
     private User bob;

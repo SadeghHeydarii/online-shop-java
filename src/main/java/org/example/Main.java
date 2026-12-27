@@ -119,7 +119,7 @@ public class Main {
         var fulfillmentService = new OrderFulfillmentService(
                 orderRepository, snapshotRepository, catalogManagementService);
         var reviewService = new ReviewService(
-                reviewRepository, catalogQueryService, checkoutService, idGenerator, clock);
+                reviewRepository, productRepository, checkoutService, idGenerator, clock);
 
         // Initial storefront seed data
         new ApplicationDataSeeder(
