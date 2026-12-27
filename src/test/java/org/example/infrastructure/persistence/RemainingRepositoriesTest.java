@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import org.example.model.entity.Product;
 import org.example.model.vo.CartItem;
 import org.example.model.vo.Category;
@@ -21,16 +22,63 @@ class RemainingRepositoriesTest {
     @Test
     void productAndCategoryRepositoriesSaveAndQueryCleanly() {
         InMemoryCategoryRepository catRepo = new InMemoryCategoryRepository();
-        Category cat = new Category("CAT-1", "Books", "Academic books");
-        catRepo.save(cat);
-        assertEquals(cat, catRepo.findById("CAT-1").orElseThrow());
-        assertEquals(1, catRepo.findAll().size());
+        Category activeCat = new Category("CAT-1", "Books", "Academic books", true);
+        Category inactiveCat = new Category("CAT-2", "Archived", "Old items", false);
+        catRepo.save(activeCat);
+        catRepo.save(inactiveCat);
+        assertEquals(activeCat, catRepo.findById("CAT-1").orElseThrow());
+        assertEquals(List.of(activeCat), catRepo.findAllActive());
+        assertThrows(UnsupportedOperationException.class, () -> catRepo.findAllActive().add(inactiveCat));
 
         InMemoryProductRepository prodRepo = new InMemoryProductRepository();
         Product product = new Product("prod-1", "Clean Code", "Book", new Money(BigDecimal.TEN, "IRR"), 5, "CAT-1");
         prodRepo.save(product);
         assertEquals(product, prodRepo.findById("prod-1").orElseThrow());
         assertEquals(1, prodRepo.findAll().size());
+    }
+
+    @Test
+    void productRepositoryActiveSearchAndFilterQueriesHonorContracts() {
+        InMemoryProductRepository prodRepo = new InMemoryProductRepository();
+        Product activeBook = new Product("p1", "Clean Code", "Software book", new Money(new BigDecimal("100.00"), "IRR"), 5, "CAT-1");
+        Product activePhone = new Product("p2", "Smart Phone", "Android device", new Money(new BigDecimal("500.00"), "IRR"), 3, "CAT-2");
+        Product inactiveBook = new Product("p3", "Old Book", "Clean archive", new Money(new BigDecimal("50.00"), "IRR"), 2, "CAT-1");
+        inactiveBook.setActive(false);
+        Product hiddenCatProduct = new Product("p4", "Hidden Clean Item", "Secret", new Money(new BigDecimal("80.00"), "IRR"), 4, "CAT-INACTIVE");
+
+        prodRepo.save(activeBook);
+        prodRepo.save(activePhone);
+        prodRepo.save(inactiveBook);
+        prodRepo.save(hiddenCatProduct);
+
+        Set<String> activeCats = Set.of("CAT-1", "CAT-2");
+
+        List<Product> visible = prodRepo.findActiveByCategoryIds(activeCats);
+        assertEquals(2, visible.size());
+        assertTrue(visible.containsAll(List.of(activeBook, activePhone)));
+        assertTrue(prodRepo.findActiveByCategoryIds(Set.of()).isEmpty());
+        assertThrows(NullPointerException.class, () -> prodRepo.findActiveByCategoryIds(null));
+
+        assertEquals(List.of(activeBook), prodRepo.searchActive("  CLEAN  ", activeCats));
+        assertEquals(List.of(activePhone), prodRepo.searchActive("android", activeCats));
+        assertEquals(2, prodRepo.searchActive("   ", activeCats).size());
+        assertTrue(prodRepo.searchActive("nonexistent", activeCats).isEmpty());
+        assertTrue(prodRepo.searchActive("clean", Set.of()).isEmpty());
+        assertThrows(NullPointerException.class, () -> prodRepo.searchActive(null, activeCats));
+        assertThrows(NullPointerException.class, () -> prodRepo.searchActive("clean", null));
+
+        Money p100 = new Money(new BigDecimal("100.00"), "IRR");
+        Money p200 = new Money(new BigDecimal("200.00"), "IRR");
+        Money p500 = new Money(new BigDecimal("500.00"), "IRR");
+
+        assertEquals(List.of(activeBook), prodRepo.findActiveFiltered(activeCats, " CAT-1 ", null, null));
+        assertEquals(List.of(activeBook), prodRepo.findActiveFiltered(activeCats, null, p100, p200));
+        assertEquals(List.of(activePhone), prodRepo.findActiveFiltered(activeCats, null, p500, p500));
+        assertTrue(prodRepo.findActiveFiltered(activeCats, "CAT-1", p200, p500).isEmpty());
+        assertTrue(prodRepo.findActiveFiltered(Set.of(), null, null, null).isEmpty());
+        assertThrows(NullPointerException.class, () -> prodRepo.findActiveFiltered(null, null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> prodRepo.findActiveFiltered(activeCats, null, p500, p100));
+        assertThrows(IllegalArgumentException.class, () -> prodRepo.findActiveFiltered(Set.of(), null, p500, p100));
     }
 
     @Test
@@ -52,6 +100,9 @@ class RemainingRepositoriesTest {
         snapRepo.saveSnapshot("ord-1", List.of(item));
         assertEquals(List.of(item), snapRepo.removeSnapshot("ord-1").orElseThrow());
         assertTrue(snapRepo.removeSnapshot("ord-1").isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> snapRepo.saveSnapshot(" ", List.of(item)));
+        assertThrows(IllegalArgumentException.class, () -> snapRepo.removeSnapshot(null));
+        assertThrows(NullPointerException.class, () -> snapRepo.saveSnapshot("ord-2", null));
     }
 
     @Test

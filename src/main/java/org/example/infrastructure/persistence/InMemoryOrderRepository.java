@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.example.model.entity.Order;
+import org.example.model.enums.OrderStatus;
 import org.example.service.port.OrderRepository;
 
 /**
@@ -42,6 +43,14 @@ public class InMemoryOrderRepository implements OrderRepository {
         String uid = RepositoryPreconditions.requireNonBlank(userId, "userId");
         return store.values().stream()
                 .filter(order -> uid.equals(order.getUserId()))
+                .toList();
+    }
+
+    @Override
+    public List<Order> findByStatus(OrderStatus status) {
+        Objects.requireNonNull(status, "status cannot be null");
+        return store.values().stream()
+                .filter(order -> order.getStatus() == status)
                 .toList();
     }
 

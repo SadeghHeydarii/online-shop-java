@@ -5,6 +5,9 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.example.exception.DataAccessException;
 import org.example.exception.InvalidOrderStateException;
 import org.example.exception.OrderNotFoundException;
 import org.example.infrastructure.persistence.InMemoryCheckoutSnapshotRepository;
@@ -99,5 +102,107 @@ class OrderFulfillmentServiceTest {
                 () -> fulfillmentService.updateOrderStatus("ord-pending", OrderStatus.SHIPPED));
         assertThrows(OrderNotFoundException.class,
                 () -> fulfillmentService.getOrderDetails("missing"));
+    }
+
+    @Test
+    void getOrdersByStatusDelegatesToFindByStatusWithoutCallingFindAll() {
+        AtomicInteger findAllCalls = new AtomicInteger(0);
+        AtomicInteger findByStatusCalls = new AtomicInteger(0);
+
+        OrderRepository spyRepo = new OrderRepository() {
+            @Override
+            public Optional<Order> findById(String orderId) {
+                return orderRepository.findById(orderId);
+            }
+
+            @Override
+            public List<Order> findByUserId(String userId) {
+                return orderRepository.findByUserId(userId);
+            }
+
+            @Override
+            public List<Order> findByStatus(OrderStatus status) {
+                findByStatusCalls.incrementAndGet();
+                return orderRepository.findByStatus(status);
+            }
+
+            @Override
+            public List<Order> findAll() {
+                findAllCalls.incrementAndGet();
+                return orderRepository.findAll();
+            }
+
+            @Override
+            public void save(Order order) {
+                orderRepository.save(order);
+            }
+        };
+
+        OrderFulfillmentService spyService = new OrderFulfillmentService(
+                spyRepo,
+                new InMemoryCheckoutSnapshotRepository(),
+                new ProductInventoryPort() {
+                    @Override
+                    public void adjustStock(String productId, int delta) {
+                    }
+
+                    @Override
+                    public void recordSale(String productId, Quantity quantity) {
+                    }
+                }
+        );
+
+        List<Order> result = spyService.getOrdersByStatus(OrderStatus.PAID);
+        assertEquals(List.of(paidOrder), result);
+        assertEquals(1, findByStatusCalls.get());
+        assertEquals(0, findAllCalls.get());
+    }
+
+    @Test
+    void propagatesDataAccessExceptionWithoutMappingToEmptyOrNotFound() {
+        OrderRepository failingRepo = new OrderRepository() {
+            @Override
+            public Optional<Order> findById(String orderId) {
+                throw new DataAccessException("storage down");
+            }
+
+            @Override
+            public List<Order> findByUserId(String userId) {
+                throw new DataAccessException("storage down");
+            }
+
+            @Override
+            public List<Order> findByStatus(OrderStatus status) {
+                throw new DataAccessException("storage down");
+            }
+
+            @Override
+            public List<Order> findAll() {
+                throw new DataAccessException("storage down");
+            }
+
+            @Override
+            public void save(Order order) {
+                throw new DataAccessException("storage down");
+            }
+        };
+
+        OrderFulfillmentService failingService = new OrderFulfillmentService(
+                failingRepo,
+                new InMemoryCheckoutSnapshotRepository(),
+                new ProductInventoryPort() {
+                    @Override
+                    public void adjustStock(String productId, int delta) {
+                    }
+
+                    @Override
+                    public void recordSale(String productId, Quantity quantity) {
+                    }
+                }
+        );
+
+        assertThrows(DataAccessException.class, () -> failingService.getOrderDetails("ord-paid"));
+        assertThrows(DataAccessException.class, () -> failingService.getOrdersByStatus(OrderStatus.PAID));
+        assertThrows(DataAccessException.class, failingService::getAllOrders);
     }
 }

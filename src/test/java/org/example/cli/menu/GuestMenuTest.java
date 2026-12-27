@@ -108,7 +108,7 @@ class GuestMenuTest {
             }
         };
         reviewService = new ReviewService(
-                new InMemoryReviewRepository(), catalogQueryService, purchaseHistoryQuery, idGenerator, clock);
+                new InMemoryReviewRepository(), productRepository, purchaseHistoryQuery, idGenerator, clock);
 
         Category electronics = new Category("CAT-ELEC", "Electronics", "Gadgets & Hardware");
         categoryRepository.save(electronics);

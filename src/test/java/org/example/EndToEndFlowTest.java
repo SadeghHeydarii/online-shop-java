@@ -151,7 +151,7 @@ class EndToEndFlowTest {
                 catalogQueryService, catalogManagementService, paymentGatewayRegistry, idGenerator, clock);
         fulfillmentService = new OrderFulfillmentService(orderRepository, snapshotRepository, catalogManagementService);
         reviewService = new ReviewService(
-                reviewRepository, catalogQueryService, checkoutService, idGenerator, clock);
+                reviewRepository, productRepository, checkoutService, idGenerator, clock);
 
         new ApplicationDataSeeder(
                 userRepository, credentialRepository, categoryRepository,
