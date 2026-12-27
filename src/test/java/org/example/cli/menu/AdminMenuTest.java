@@ -12,6 +12,7 @@ import org.example.cli.ConsoleIO;
 import org.example.cli.menu.admin.AdminCatalogHandler;
 import org.example.cli.menu.admin.AdminOrderHandler;
 import org.example.cli.view.ProductTablePrinter;
+import org.example.exception.DataAccessException;
 import org.example.infrastructure.catalog.DefaultNameSort;
 import org.example.infrastructure.catalog.MapProductSortRegistry;
 import org.example.infrastructure.persistence.InMemoryCategoryRepository;
@@ -32,6 +33,7 @@ import org.example.model.vo.Quantity;
 import org.example.service.CatalogManagementService;
 import org.example.service.CatalogQueryService;
 import org.example.service.OrderFulfillmentService;
+import org.example.service.api.OrderFulfillmentUseCase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -231,6 +233,50 @@ class AdminMenuTest {
             AdminMenu menu = createAdminMenu(createConsoleIO("", out));
 
             menu.showMenu(admin);
+        }
+
+        @Test
+        @DisplayName("handleListOrders reports storage errors distinctly on DataAccessException")
+        void listOrdersReportsStorageError() {
+            OrderFulfillmentUseCase failingFulfillment = new OrderFulfillmentUseCase() {
+                @Override
+                public boolean cancelOrder(String orderId) {
+                    throw new DataAccessException("Order DB offline");
+                }
+
+                @Override
+                public void updateOrderStatus(String orderId, OrderStatus newStatus) {
+                    throw new DataAccessException("Order DB offline");
+                }
+
+                @Override
+                public Order getOrderDetails(String orderId) {
+                    throw new DataAccessException("Order DB offline");
+                }
+
+                @Override
+                public List<Order> getAllOrders() {
+                    throw new DataAccessException("Order DB offline");
+                }
+
+                @Override
+                public List<Order> getOrdersByStatus(OrderStatus status) {
+                    throw new DataAccessException("Order DB offline");
+                }
+            };
+
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ConsoleIO io = createConsoleIO("\n", out);
+            AdminCatalogHandler catalogHandler = new AdminCatalogHandler(
+                    catalogManagementService, catalogQueryService, new ProductTablePrinter(io), io, io);
+            AdminOrderHandler orderHandler = new AdminOrderHandler(failingFulfillment, io, io);
+            AdminMenu menu = new AdminMenu(catalogHandler, orderHandler, io, io);
+
+            menu.handleListOrders();
+
+            String output = out.toString(StandardCharsets.UTF_8);
+            assertTrue(output.contains("Storage error while accessing order data: Order DB offline"));
+            assertFalse(output.contains("Unknown order status"));
         }
     }
 }
