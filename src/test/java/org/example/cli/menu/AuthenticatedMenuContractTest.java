@@ -79,7 +79,7 @@ class AuthenticatedMenuContractTest {
                 new MapPaymentGatewayRegistry(new OnlinePaymentGateway(idGenerator)), idGenerator, clock);
         var fulfillmentService = new OrderFulfillmentService(orderRepository, snapshotRepository, catalogMgmt);
         var reviewService = new ReviewService(
-                new InMemoryReviewRepository(), catalogQuery, checkoutService, idGenerator, clock);
+                new InMemoryReviewRepository(), productRepository, checkoutService, idGenerator, clock);
 
         ConsoleIO io = new ConsoleIO(
                 new ByteArrayInputStream("0\n".getBytes(StandardCharsets.UTF_8)),

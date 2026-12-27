@@ -112,7 +112,7 @@ class MainMenuControllerTest {
                 new MapPaymentGatewayRegistry(new OnlinePaymentGateway(idGenerator)), idGenerator, clock);
         fulfillmentService = new OrderFulfillmentService(orderRepository, snapshotRepository, catalogManagementService);
         reviewService = new ReviewService(
-                new InMemoryReviewRepository(), catalogQueryService, checkoutService, idGenerator, clock);
+                new InMemoryReviewRepository(), productRepository, checkoutService, idGenerator, clock);
     }
 
     private ConsoleIO createConsoleIO(String script, ByteArrayOutputStream out) {

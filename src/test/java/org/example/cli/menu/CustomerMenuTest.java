@@ -111,7 +111,7 @@ class CustomerMenuTest {
                 orderRepository, snapshotRepository, cartService,
                 catalogQueryService, catalogManagementService, gatewayRegistry, idGenerator, clock);
         reviewService = new ReviewService(
-                new InMemoryReviewRepository(), catalogQueryService, checkoutService, idGenerator, clock);
+                new InMemoryReviewRepository(), productRepository, checkoutService, idGenerator, clock);
 
         Category tech = new Category("CAT-TECH", "Technology", "Tech equipment");
         categoryRepository.save(tech);
