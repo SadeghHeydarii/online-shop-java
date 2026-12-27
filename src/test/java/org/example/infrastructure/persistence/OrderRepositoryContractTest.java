@@ -3,7 +3,10 @@ package org.example.infrastructure.persistence;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
+import org.example.exception.DataAccessException;
 import org.example.model.entity.Order;
+import org.example.model.enums.OrderStatus;
 import org.example.model.vo.Address;
 import org.example.model.vo.Money;
 import org.example.model.vo.OrderItem;
@@ -51,9 +54,59 @@ public abstract class OrderRepositoryContractTest {
     }
 
     @Test
+    void findByStatusFiltersOrdersAndReturnsUnmodifiableEmptyListWhenNoMatch() {
+        order1.markAsPaid(LocalDateTime.now());
+        repository.save(order1);
+        repository.save(order2);
+
+        List<Order> paid = repository.findByStatus(OrderStatus.PAID);
+        assertEquals(List.of(order1), paid);
+        assertThrows(UnsupportedOperationException.class, () -> paid.add(order2));
+
+        List<Order> shipped = repository.findByStatus(OrderStatus.SHIPPED);
+        assertTrue(shipped.isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> shipped.add(order1));
+    }
+
+    @Test
     void invalidArgumentsAreRejected() {
         assertThrows(IllegalArgumentException.class, () -> repository.findById(" "));
         assertThrows(IllegalArgumentException.class, () -> repository.findByUserId(null));
+        assertThrows(NullPointerException.class, () -> repository.findByStatus(null));
         assertThrows(NullPointerException.class, () -> repository.save(null));
+    }
+
+    @Test
+    void dataAccessExceptionIsDistinctFromEmptyResult() {
+        OrderRepository failingRepository = new OrderRepository() {
+            @Override
+            public Optional<Order> findById(String orderId) {
+                throw new DataAccessException("read failure");
+            }
+
+            @Override
+            public List<Order> findByUserId(String userId) {
+                throw new DataAccessException("read failure");
+            }
+
+            @Override
+            public List<Order> findByStatus(OrderStatus status) {
+                throw new DataAccessException("read failure");
+            }
+
+            @Override
+            public List<Order> findAll() {
+                throw new DataAccessException("read failure");
+            }
+
+            @Override
+            public void save(Order order) {
+                throw new DataAccessException("write failure");
+            }
+        };
+
+        assertThrows(DataAccessException.class, () -> failingRepository.findById("ord-1"));
+        assertThrows(DataAccessException.class, () -> failingRepository.findByStatus(OrderStatus.PAID));
+        assertThrows(DataAccessException.class, () -> failingRepository.save(order1));
     }
 }
