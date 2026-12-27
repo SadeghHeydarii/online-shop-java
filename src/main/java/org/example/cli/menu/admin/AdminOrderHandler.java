@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Objects;
 import org.example.cli.io.InputReader;
 import org.example.cli.io.OutputWriter;
+import org.example.exception.DataAccessException;
 import org.example.exception.ShopException;
 import org.example.model.entity.Order;
 import org.example.model.enums.OrderStatus;
@@ -75,6 +76,8 @@ public class AdminOrderHandler {
             }
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Order processing error: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing order data: " + e.getMessage());
         }
     }
 
@@ -99,6 +102,8 @@ public class AdminOrderHandler {
             out.printError("Unknown order status");
         } catch (ShopException e) {
             out.printError("Failed to list orders: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing order data: " + e.getMessage());
         }
     }
 }

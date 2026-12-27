@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import org.example.cli.io.InputReader;
 import org.example.cli.io.OutputWriter;
+import org.example.exception.DataAccessException;
 import org.example.exception.InvalidOrderStateException;
 import org.example.exception.ShopException;
 import org.example.model.entity.Order;
@@ -52,7 +53,13 @@ public class OrderHistoryMenuHandler {
         Objects.requireNonNull(customer, "customer cannot be null");
         while (true) {
             out.printHeader("My Order History");
-            List<Order> orders = customerOrderUseCase.getOrderHistory(customer.getId());
+            List<Order> orders;
+            try {
+                orders = customerOrderUseCase.getOrderHistory(customer.getId());
+            } catch (DataAccessException e) {
+                out.printError("Storage error while accessing order data: " + e.getMessage());
+                return;
+            }
             if (orders.isEmpty()) {
                 out.printInfo("You have not placed any orders yet.");
                 return;
@@ -100,6 +107,8 @@ public class OrderHistoryMenuHandler {
             displayOrderDetails(o);
         } catch (ShopException | IllegalArgumentException e) {
             out.printError(e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing order data: " + e.getMessage());
         }
     }
 
@@ -116,6 +125,8 @@ public class OrderHistoryMenuHandler {
             out.printWarning(e.getMessage());
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Payment error: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing order data: " + e.getMessage());
         }
     }
 
@@ -128,6 +139,8 @@ public class OrderHistoryMenuHandler {
             }
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Cancellation failed: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error while accessing order data: " + e.getMessage());
         }
     }
 
