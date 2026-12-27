@@ -5,10 +5,10 @@ import java.util.List;
 import java.util.Objects;
 import org.example.cli.io.InputReader;
 import org.example.cli.io.OutputWriter;
+import org.example.exception.InvalidOrderStateException;
 import org.example.exception.ShopException;
 import org.example.model.entity.Order;
 import org.example.model.entity.User;
-import org.example.model.enums.OrderStatus;
 import org.example.model.enums.PaymentMethod;
 import org.example.model.vo.OrderItem;
 import org.example.model.vo.PaymentTransaction;
@@ -106,17 +106,14 @@ public class OrderHistoryMenuHandler {
     private void handleRetryPayment(String userId) {
         String oid = in.readString("Enter Order ID to pay");
         try {
-            Order o = customerOrderUseCase.getOrderDetails(userId, oid);
-            if (o.getStatus() != OrderStatus.PENDING && o.getStatus() != OrderStatus.PAYMENT_FAILED) {
-                out.printWarning("Order is currently in status " + o.getStatus() + " and cannot be paid.");
-                return;
-            }
             boolean success = paymentUseCase.processPayment(userId, oid, PaymentMethod.ONLINE_GATEWAY, true);
             if (success) {
                 out.printSuccess("Payment completed! Order is now PAID.");
             } else {
                 out.printError("Payment failed.");
             }
+        } catch (InvalidOrderStateException e) {
+            out.printWarning(e.getMessage());
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Payment error: " + e.getMessage());
         }
