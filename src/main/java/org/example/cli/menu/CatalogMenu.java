@@ -219,15 +219,16 @@ public class CatalogMenu {
     }
 
     private BigDecimal parseOptionalPrice(String prompt, String boundLabel) {
-        String raw = in.readLine(prompt);
-        if (raw.isBlank()) {
-            return null;
-        }
-        try {
-            return new BigDecimal(raw);
-        } catch (NumberFormatException e) {
-            out.printWarning("Invalid " + boundLabel + " price format. Ignoring " + boundLabel + " price filter.");
-            return null;
+        while (true) {
+            String raw = in.readLine(prompt);
+            if (raw.isBlank()) {
+                return null;
+            }
+            try {
+                return new BigDecimal(raw);
+            } catch (NumberFormatException e) {
+                out.printWarning("Invalid " + boundLabel + " price format. Please enter a valid number or leave blank.");
+            }
         }
     }
 }
