@@ -1,0 +1,260 @@
+@startuml layered-architecture
+title Online Shop Java — Phase 3 Target Layered Architecture (Unidirectional)
+
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam defaultFontName SansSerif
+skinparam ArrowColor #1A365D
+skinparam PackageBorderColor #2B6CB0
+skinparam PackageBackgroundColor #F7FAFC
+
+left to right direction
+
+package "Composition Root" as rootPkg #EDF2F7 {
+    class Main {
+        +main(args : String[])
+        --
+        Instantiates repositories, adapters,
+        services, and CLI controllers (DI)
+    }
+}
+
+package "Presentation Layer (Controller)\norg.example.cli.*" as cliPkg #EBF8FF {
+    class MainMenuController
+    interface UnauthenticatedMenu
+    interface AuthenticatedMenu
+    class GuestMenu
+    class CustomerMenu
+    class AdminMenu
+    class CatalogMenu
+
+    package "cli.menu.customer" as custHandlers {
+        class CartMenuHandler
+        class CheckoutMenuHandler
+        class OrderHistoryMenuHandler
+        class ProfileMenuHandler
+        class ReviewMenuHandler
+    }
+
+    package "cli.menu.admin" as adminHandlers {
+        class AdminCatalogHandler
+        class AdminOrderHandler
+    }
+
+    package "cli.io & cli.view" as ioPkg {
+        interface InputReader
+        interface OutputWriter
+        class ProductTablePrinter
+    }
+}
+
+package "Application / Service Layer\norg.example.service.api & org.example.service" as svcPkg #F0FFF4 {
+    package "service.api (Use-Case & Internal Ports)" as apiPkg #FFFFFF {
+        interface AuthUseCase
+        interface PasswordRecoveryUseCase
+        interface UserProfileUseCase
+        interface AddressBookUseCase
+        interface CartUseCase
+        interface CatalogQueryUseCase
+        interface CatalogAdminUseCase
+        interface CustomerOrderUseCase
+        interface OrderFulfillmentUseCase
+        interface PaymentUseCase
+        interface ReviewUseCase
+        interface "Internal narrow ports\n(ProductLookupPort, ProductAvailabilityPort,\nProductInventoryPort, CartCheckoutPort,\nUserLookupPort, PurchaseHistoryQuery)" as internalPorts
+    }
+
+    package "service (Implementations)" as implSvcPkg #FFFFFF {
+        class AuthenticationService
+        class PasswordRecoveryService
+        class UserProfileService
+        class CartService
+        class CatalogQueryService
+        class CatalogManagementService
+        class OrderCheckoutService
+        class OrderPaymentService
+        class OrderPricingService
+        class OrderFulfillmentService
+        class ReviewService
+    }
+}
+
+package "Repository & Infrastructure Ports\norg.example.service.port (21 files)" as portPkg #FFFBEB {
+    package "Repository Interfaces (11)" as repoPorts #FFFFFF {
+        interface UserRepository
+        interface CredentialRepository
+        interface SessionRepository
+        interface PasswordResetRepository
+        interface CartRepository
+        interface CategoryRepository
+        interface ProductRepository
+        interface CouponRepository
+        interface OrderRepository
+        interface CheckoutSnapshotRepository
+        interface ReviewRepository
+    }
+
+    package "Non-Repository Ports (10)" as otherPorts #FFFFFF {
+        interface IdGenerator
+        interface PasswordHasher
+        interface VerificationCodeGenerator
+        interface DiscountPolicy
+        interface ShippingPolicy
+        interface PaymentGatewayRegistry
+        interface PaymentGateway
+        interface PaymentResult
+        interface ProductSortRegistry
+        interface ProductSortStrategy
+    }
+}
+
+package "Infrastructure Layer\norg.example.infrastructure.*" as infraPkg #EDF2F7 {
+    package "infrastructure.persistence (In-Memory Impl)" as memPkg #FFFFFF {
+        class "InMemoryUserRepository\nInMemoryCredentialRepository\nInMemorySessionRepository\nInMemoryPasswordResetRepository\nInMemoryCartRepository" as m2Repos
+        class "InMemoryCategoryRepository\nInMemoryProductRepository\nInMemoryCouponRepository\nInMemoryOrderRepository\nInMemoryCheckoutSnapshotRepository\nInMemoryReviewRepository" as m1Repos
+        class RepositoryPreconditions
+    }
+
+    package "infrastructure.{security,pricing,payment,catalog,seed}" as adaptersPkg #FFFFFF {
+        class "Security / Pricing / Payment /\nCatalog Sort / Seed Adapters" as infraAdapters
+    }
+}
+
+package "Domain & Exceptions\norg.example.model.* & org.example.exception.*" as corePkg #F5F7FA {
+    class "Entities, Value Objects & Enums\n(User, Cart, Product, Order, Address,\nMoney, Quantity, Category, Coupon, Review)" as domainModel
+    class "ShopException Hierarchy\n(InvalidInputException, *NotFoundException,\nAuthenticationException, DuplicateUserException, ...)" as shopEx
+    class "DataAccessException\n(distinct storage failure)" as dataEx
+}
+
+' Controller -> Service API (strictly unidirectional; no cli -> service.port or cli -> infrastructure)
+MainMenuController --> UnauthenticatedMenu
+MainMenuController --> AuthenticatedMenu
+MainMenuController --> AuthUseCase
+GuestMenu ..|> UnauthenticatedMenu
+CustomerMenu ..|> AuthenticatedMenu
+AdminMenu ..|> AuthenticatedMenu
+
+GuestMenu --> AuthUseCase
+GuestMenu --> PasswordRecoveryUseCase
+GuestMenu --> CatalogMenu
+
+CustomerMenu --> CatalogMenu
+CustomerMenu --> CartMenuHandler
+CustomerMenu --> CheckoutMenuHandler
+CustomerMenu --> OrderHistoryMenuHandler
+CustomerMenu --> ReviewMenuHandler
+CustomerMenu --> ProfileMenuHandler
+
+AdminMenu --> AdminCatalogHandler
+AdminMenu --> AdminOrderHandler
+
+CatalogMenu --> CatalogQueryUseCase
+CatalogMenu --> ReviewUseCase
+CartMenuHandler --> CartUseCase
+CartMenuHandler --> CatalogQueryUseCase
+CheckoutMenuHandler --> CartUseCase
+CheckoutMenuHandler --> CustomerOrderUseCase
+CheckoutMenuHandler --> PaymentUseCase
+OrderHistoryMenuHandler --> CustomerOrderUseCase
+OrderHistoryMenuHandler --> PaymentUseCase
+ReviewMenuHandler --> ReviewUseCase
+ProfileMenuHandler --> UserProfileUseCase
+ProfileMenuHandler --> AddressBookUseCase
+AdminCatalogHandler --> CatalogAdminUseCase
+AdminCatalogHandler --> internalPorts
+AdminOrderHandler --> OrderFulfillmentUseCase
+
+cliPkg --> ioPkg
+
+' Service implements Service API
+AuthenticationService ..|> AuthUseCase
+PasswordRecoveryService ..|> PasswordRecoveryUseCase
+UserProfileService ..|> UserProfileUseCase
+UserProfileService ..|> AddressBookUseCase
+CartService ..|> CartUseCase
+CatalogQueryService ..|> CatalogQueryUseCase
+CatalogManagementService ..|> CatalogAdminUseCase
+OrderCheckoutService ..|> CustomerOrderUseCase
+OrderFulfillmentService ..|> OrderFulfillmentUseCase
+OrderPaymentService ..|> PaymentUseCase
+ReviewService ..|> ReviewUseCase
+implSvcPkg ..|> internalPorts
+
+' Service -> Ports (interfaces only; zero dependency on infrastructure)
+AuthenticationService --> UserRepository
+AuthenticationService --> CredentialRepository
+AuthenticationService --> SessionRepository
+AuthenticationService --> otherPorts
+
+PasswordRecoveryService --> UserRepository
+PasswordRecoveryService --> CredentialRepository
+PasswordRecoveryService --> SessionRepository
+PasswordRecoveryService --> PasswordResetRepository
+PasswordRecoveryService --> otherPorts
+
+UserProfileService --> UserRepository
+UserProfileService --> IdGenerator
+
+CartService --> CartRepository
+CatalogQueryService --> ProductRepository
+CatalogQueryService --> CategoryRepository
+CatalogQueryService --> ProductSortRegistry
+
+CatalogManagementService --> ProductRepository
+CatalogManagementService --> CategoryRepository
+CatalogManagementService --> IdGenerator
+
+OrderCheckoutService --> OrderRepository
+OrderCheckoutService --> CheckoutSnapshotRepository
+OrderCheckoutService --> OrderPricingService
+OrderCheckoutService --> IdGenerator
+
+OrderFulfillmentService --> OrderRepository
+OrderFulfillmentService --> CheckoutSnapshotRepository
+
+OrderPaymentService --> OrderRepository
+OrderPaymentService --> CheckoutSnapshotRepository
+OrderPaymentService --> PaymentGatewayRegistry
+OrderPaymentService --> IdGenerator
+
+OrderPricingService --> DiscountPolicy
+OrderPricingService --> ShippingPolicy
+
+ReviewService --> ReviewRepository
+ReviewService --> ProductRepository
+ReviewService --> IdGenerator
+
+' Inverted Dependency: Infrastructure implements Ports
+memPkg ..|> repoPorts : implements
+adaptersPkg ..|> otherPorts : implements
+infraAdapters --> CouponRepository : CouponDiscountPolicy\nreads coupons
+
+' Composition Root wiring (Main constructs and injects all layers)
+Main ..> infraPkg : creates
+Main ..> implSvcPkg : injects ports
+Main ..> cliPkg : injects use-case APIs
+
+' Shared passive dependencies (no upward cycles)
+implSvcPkg --> domainModel
+implSvcPkg --> shopEx
+repoPorts --> domainModel
+repoPorts ..> dataEx : throws
+cliPkg ..> shopEx : catches domain errors
+cliPkg ..> dataEx : catches storage errors\n(distinctly)
+
+note bottom of ProfileMenuHandler
+  Target architecture (finalized in M2 Phase 3):
+  IdGenerator is moved from ProfileMenuHandler
+  into UserProfileService via AddressBookUseCase.AddressDraft,
+  eliminating the last cli -> service.port dependency.
+end note
+
+note right of dataEx
+  Distinct from Optional.empty() / empty List
+  (completed lookup with no match) and from
+  ShopException (business/input rule violation).
+end note
+
+@enduml
