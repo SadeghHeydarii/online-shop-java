@@ -2,7 +2,6 @@ package org.example.infrastructure.persistence;
 
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.example.model.entity.Cart;
 import org.example.service.port.CartRepository;
@@ -31,20 +30,9 @@ public class InMemoryCartRepository implements CartRepository {
     }
 
     @Override
-    public Optional<Cart> findByUserId(String userId) {
-        String uid = RepositoryPreconditions.requireNonBlank(userId, "userId");
-        return Optional.ofNullable(store.get(uid));
-    }
-
-    @Override
     public Cart getOrCreate(String userId) {
         String uid = RepositoryPreconditions.requireNonBlank(userId, "userId");
-        Cart cart = store.computeIfAbsent(uid, id -> new Cart(id, id));
-        if (!uid.equals(cart.getUserId())) {
-            throw new IllegalStateException("Cart ownership invariant violated: expected owner "
-                    + uid + " but found " + cart.getUserId());
-        }
-        return cart;
+        return store.computeIfAbsent(uid, id -> new Cart(id, id));
     }
 
     @Override

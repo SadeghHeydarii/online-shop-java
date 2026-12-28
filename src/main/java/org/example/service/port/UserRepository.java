@@ -1,6 +1,5 @@
 package org.example.service.port;
 
-import java.util.List;
 import java.util.Optional;
 import org.example.exception.DataAccessException;
 import org.example.model.entity.User;
@@ -136,11 +135,4 @@ public interface UserRepository {
      * @throws DataAccessException  if the storage write fails
      */
     void save(User user);
-
-    /**
-     * Returns a snapshot list of all stored users.
-     *
-     * @return unmodifiable list of users
-     */
-    List<User> findAll();
 }

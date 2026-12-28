@@ -1,6 +1,5 @@
 package org.example.service.port;
 
-import java.util.Optional;
 import org.example.exception.DataAccessException;
 import org.example.model.entity.Cart;
 
@@ -12,15 +11,6 @@ import org.example.model.entity.Cart;
  * {@link DataAccessException}.
  */
 public interface CartRepository {
-
-    /**
-     * Retrieves an existing shopping cart for the given user if present.
-     *
-     * @param userId non-blank user identifier
-     * @return cart if found, otherwise empty
-     * @throws IllegalArgumentException if {@code userId} is null or blank
-     */
-    Optional<Cart> findByUserId(String userId);
 
     /**
      * Retrieves the user's cart, or creates and stores a new empty cart if none exists.
