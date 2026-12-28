@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import org.example.exception.InsufficientStockException;
 import org.example.exception.InvalidInputException;
 import org.example.infrastructure.catalog.DefaultNameSort;
@@ -284,11 +283,6 @@ class CartServiceTest {
             tamperedStore.put("user-target", corruptedCart);
 
             CartRepository tamperedRepo = new CartRepository() {
-                @Override
-                public Optional<Cart> findByUserId(String userId) {
-                    return Optional.ofNullable(tamperedStore.get(userId));
-                }
-
                 @Override
                 public Cart getOrCreate(String userId) {
                     return tamperedStore.computeIfAbsent(userId, id -> new Cart(id, id));
