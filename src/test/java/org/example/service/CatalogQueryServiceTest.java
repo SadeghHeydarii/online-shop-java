@@ -4,7 +4,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.example.exception.CategoryNotFoundException;
+import org.example.exception.DataAccessException;
 import org.example.exception.InsufficientStockException;
 import org.example.exception.InvalidInputException;
 import org.example.exception.ProductNotFoundException;
@@ -112,5 +116,101 @@ class CatalogQueryServiceTest {
         assertEquals(List.of("stock_desc"), extensibleQuery.getAvailableSortOptions());
         assertThrows(InvalidInputException.class,
                 () -> extensibleQuery.filterAndSort(null, null, null, "nonexistent"));
+    }
+
+    @Test
+    void catalogQueriesDelegateToRepositoryWithoutCallingFindAll() {
+        AtomicInteger findAllCalls = new AtomicInteger(0);
+
+        ProductRepository countingRepo = new ProductRepository() {
+            @Override
+            public Optional<Product> findById(String productId) {
+                return productRepository.findById(productId);
+            }
+
+            @Override
+            public List<Product> findAll() {
+                findAllCalls.incrementAndGet();
+                return productRepository.findAll();
+            }
+
+            @Override
+            public List<Product> findActiveByCategoryIds(Set<String> activeCategoryIds) {
+                return productRepository.findActiveByCategoryIds(activeCategoryIds);
+            }
+
+            @Override
+            public List<Product> searchActive(String keyword, Set<String> activeCategoryIds) {
+                return productRepository.searchActive(keyword, activeCategoryIds);
+            }
+
+            @Override
+            public List<Product> findActiveFiltered(Set<String> activeCategoryIds, String categoryId, Money minPrice, Money maxPrice) {
+                return productRepository.findActiveFiltered(activeCategoryIds, categoryId, minPrice, maxPrice);
+            }
+
+            @Override
+            public void save(Product product) {
+                productRepository.save(product);
+            }
+        };
+
+        CatalogQueryService spyQuery = new CatalogQueryService(
+                countingRepo,
+                categoryRepository,
+                new MapProductSortRegistry(new DefaultNameSort(), new PriceAscendingSort(), new RatingSort())
+        );
+
+        assertEquals(2, spyQuery.getAllActiveProducts().size());
+        assertEquals(1, spyQuery.searchProducts("clean").size());
+        assertEquals(1, spyQuery.filterAndSort("CAT-TECH", null, null, "price_asc").size());
+        assertEquals(2, spyQuery.getActiveCategories().size());
+        assertEquals(1, spyQuery.getProductsByCategory("CAT-BOOK").size());
+        assertEquals(0, findAllCalls.get());
+    }
+
+    @Test
+    void propagatesDataAccessExceptionOnRepositoryFailure() {
+        ProductRepository failingProductRepo = new ProductRepository() {
+            @Override
+            public Optional<Product> findById(String productId) {
+                throw new DataAccessException("storage down");
+            }
+
+            @Override
+            public List<Product> findAll() {
+                throw new DataAccessException("storage down");
+            }
+
+            @Override
+            public List<Product> findActiveByCategoryIds(Set<String> activeCategoryIds) {
+                throw new DataAccessException("storage down");
+            }
+
+            @Override
+            public List<Product> searchActive(String keyword, Set<String> activeCategoryIds) {
+                throw new DataAccessException("storage down");
+            }
+
+            @Override
+            public List<Product> findActiveFiltered(Set<String> activeCategoryIds, String categoryId, Money minPrice, Money maxPrice) {
+                throw new DataAccessException("storage down");
+            }
+
+            @Override
+            public void save(Product product) {
+                throw new DataAccessException("storage down");
+            }
+        };
+
+        CatalogQueryService failingQuery = new CatalogQueryService(
+                failingProductRepo,
+                categoryRepository,
+                new MapProductSortRegistry(new DefaultNameSort())
+        );
+
+        assertThrows(DataAccessException.class, failingQuery::getAllActiveProducts);
+        assertThrows(DataAccessException.class, () -> failingQuery.searchProducts("clean"));
+        assertThrows(DataAccessException.class, () -> failingQuery.getProductById("p-laptop"));
     }
 }

@@ -106,7 +106,7 @@ class SubmissionRegressionTest {
     private final PasswordRecoveryService recoveryService = new PasswordRecoveryService(
             userRepository, credentialRepository, sessionRepository, passwordResetRepository,
             passwordHasher, new RandomVerificationCodeGenerator(), clock);
-    private final UserProfileService profileService = new UserProfileService(userRepository);
+    private final UserProfileService profileService = new UserProfileService(userRepository, idGenerator);
     private final CatalogQueryService catalogQueryService = new CatalogQueryService(
             productRepository,
             categoryRepository,
@@ -144,7 +144,7 @@ class SubmissionRegressionTest {
     private final OrderFulfillmentService fulfillmentService = new OrderFulfillmentService(
             orderRepository, snapshotRepository, catalogManagementService);
     private final ReviewService reviewService = new ReviewService(
-            reviewRepository, catalogQueryService, checkoutService, idGenerator, clock);
+            reviewRepository, productRepository, checkoutService, idGenerator, clock);
 
     private User alice;
     private User bob;
@@ -184,7 +184,7 @@ class SubmissionRegressionTest {
     }
 
     private CustomerMenu customerMenu(ConsoleIO io) {
-        ProfileMenuHandler profileHandler = new ProfileMenuHandler(profileService, profileService, idGenerator, io, io);
+        ProfileMenuHandler profileHandler = new ProfileMenuHandler(profileService, profileService, io, io);
         return new CustomerMenu(
                 catalogMenu(io),
                 new CartMenuHandler(cartService, catalogQueryService, new ProductTablePrinter(io), io, io),

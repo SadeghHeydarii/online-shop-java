@@ -10,6 +10,7 @@ import org.example.model.vo.ContactInfo;
 import org.example.service.api.AddressBookUseCase;
 import org.example.service.api.UserLookupPort;
 import org.example.service.api.UserProfileUseCase;
+import org.example.service.port.IdGenerator;
 import org.example.service.port.UserRepository;
 
 /**
@@ -19,14 +20,17 @@ import org.example.service.port.UserRepository;
 public class UserProfileService implements UserProfileUseCase, AddressBookUseCase, UserLookupPort {
 
     private final UserRepository userRepository;
+    private final IdGenerator idGenerator;
 
     /**
-     * Constructs a {@code UserProfileService} backed by the specified user repository.
+     * Constructs a {@code UserProfileService} backed by the specified user repository and ID generator.
      *
      * @param userRepository outbound persistence port for user aggregates
+     * @param idGenerator    opaque identifier generator for new delivery addresses
      */
-    public UserProfileService(UserRepository userRepository) {
+    public UserProfileService(UserRepository userRepository, IdGenerator idGenerator) {
         this.userRepository = Objects.requireNonNull(userRepository, "userRepository cannot be null");
+        this.idGenerator = Objects.requireNonNull(idGenerator, "idGenerator cannot be null");
     }
 
     @Override
@@ -70,6 +74,28 @@ public class UserProfileService implements UserProfileUseCase, AddressBookUseCas
         User user = getProfile(userId);
         user.addAddress(address);
         userRepository.save(user);
+    }
+
+    @Override
+    public Address addAddress(String userId, AddressDraft draft) {
+        if (draft == null) {
+            throw new InvalidInputException("Address details cannot be null");
+        }
+        User user = getProfile(userId);
+        Address address = new Address(
+                idGenerator.nextId("addr"),
+                draft.recipientName(),
+                draft.phone(),
+                draft.province(),
+                draft.city(),
+                draft.streetAddress(),
+                draft.postalCode(),
+                draft.title(),
+                draft.isDefault()
+        );
+        user.addAddress(address);
+        userRepository.save(user);
+        return address;
     }
 
     @Override

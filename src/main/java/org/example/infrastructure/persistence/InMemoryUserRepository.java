@@ -1,6 +1,5 @@
 package org.example.infrastructure.persistence;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -82,10 +81,5 @@ public class InMemoryUserRepository implements UserRepository {
     public void save(User user) {
         Objects.requireNonNull(user, "user cannot be null");
         store.put(user.getId(), user);
-    }
-
-    @Override
-    public List<User> findAll() {
-        return List.copyOf(store.values());
     }
 }

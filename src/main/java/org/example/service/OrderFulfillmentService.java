@@ -67,14 +67,14 @@ public class OrderFulfillmentService implements OrderFulfillmentUseCase {
 
     @Override
     public List<Order> getAllOrders() {
-        return getOrdersByStatus(null);
+        return OrderLifecycleSupport.sortNewestFirst(orderRepository.findAll());
     }
 
     @Override
     public List<Order> getOrdersByStatus(OrderStatus status) {
-        List<Order> filtered = orderRepository.findAll().stream()
-                .filter(order -> status == null || order.getStatus() == status)
-                .toList();
-        return OrderLifecycleSupport.sortNewestFirst(filtered);
+        if (status == null) {
+            return getAllOrders();
+        }
+        return OrderLifecycleSupport.sortNewestFirst(orderRepository.findByStatus(status));
     }
 }

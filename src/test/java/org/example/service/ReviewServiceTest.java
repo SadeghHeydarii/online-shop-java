@@ -78,7 +78,7 @@ class ReviewServiceTest {
         };
         reviewService = new ReviewService(
                 new InMemoryReviewRepository(),
-                catalogQuery,
+                productRepository,
                 purchaseHistoryQuery,
                 idGenerator,
                 clock

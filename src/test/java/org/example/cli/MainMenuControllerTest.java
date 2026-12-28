@@ -95,7 +95,7 @@ class MainMenuControllerTest {
         recoveryService = new PasswordRecoveryService(
                 userRepository, credentialRepository, sessionRepository, new InMemoryPasswordResetRepository(),
                 passwordHasher, new RandomVerificationCodeGenerator(), clock);
-        profileService = new UserProfileService(userRepository);
+        profileService = new UserProfileService(userRepository, idGenerator);
         catalogQueryService = new CatalogQueryService(
                 productRepository, categoryRepository, new MapProductSortRegistry(new DefaultNameSort()));
         catalogManagementService = new CatalogManagementService(
@@ -112,7 +112,7 @@ class MainMenuControllerTest {
                 new MapPaymentGatewayRegistry(new OnlinePaymentGateway(idGenerator)), idGenerator, clock);
         fulfillmentService = new OrderFulfillmentService(orderRepository, snapshotRepository, catalogManagementService);
         reviewService = new ReviewService(
-                new InMemoryReviewRepository(), catalogQueryService, checkoutService, idGenerator, clock);
+                new InMemoryReviewRepository(), productRepository, checkoutService, idGenerator, clock);
     }
 
     private ConsoleIO createConsoleIO(String script, ByteArrayOutputStream out) {
@@ -129,7 +129,7 @@ class MainMenuControllerTest {
     private List<AuthenticatedMenu> createRoleMenus(ConsoleIO io) {
         ProductTablePrinter printer = new ProductTablePrinter(io);
         CatalogMenu catalogMenu = new CatalogMenu(catalogQueryService, reviewService, printer, io);
-        ProfileMenuHandler profileHandler = new ProfileMenuHandler(profileService, profileService, idGenerator, io, io);
+        ProfileMenuHandler profileHandler = new ProfileMenuHandler(profileService, profileService, io, io);
         CustomerMenu customerMenu = new CustomerMenu(
                 catalogMenu,
                 new CartMenuHandler(cartService, catalogQueryService, printer, io, io),

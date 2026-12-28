@@ -1,11 +1,13 @@
 @startuml
+left to right direction
 hide empty members
 hide circle
 skinparam groupInheritance 2
 skinparam classAttributeIconSize 0
 skinparam shadowing false
-skinparam nodesep 24
-skinparam ranksep 34
+skinparam packageStyle rectangle
+skinparam nodesep 16
+skinparam ranksep 42
 
 package "org.example" as entry {
   class Main {
@@ -22,44 +24,39 @@ package "org.example.cli" as cli {
     +printError(message : String) : void
   }
   class MainMenuController {
-    -currentUser : User
+    -currentSessionToken : String
     +start() : void
     +handleLogout() : void
   }
 }
 
+package "org.example.cli.io" as cliIo {
+  interface InputReader
+  interface OutputWriter
+  interface TerminalIO
+}
+
+package "org.example.cli.view" as cliView {
+  class ProductTablePrinter
+}
+
 package "org.example.cli.menu" as menus {
+  interface UnauthenticatedMenu
+  interface AuthenticatedMenu
+  class AuthenticatedSession <<record>>
   class GuestMenu {
-    -sessionToken : String
-    -io : ConsoleIO
-    +showMenu() : User
-    +handleLogin() : User
+    +showMenu() : AuthenticatedSession
+    +handleLogin() : AuthenticatedSession
     +handleRegister() : void
-    +logout() : void
+    +handlePasswordRecovery() : void
   }
   class CustomerMenu {
-    -io : ConsoleIO
-    -userService : UserService
-    -productService : ProductService
-    -reviewService : ReviewService
     +showMenu(user : User) : void
-    +handleBrowseAndAddToCart(user : User) : void
-    +handleCartManagement(user : User) : void
-    +handleCheckout(user : User) : void
-    +handleOrderHistory(user : User) : void
   }
   class AdminMenu {
-    -io : ConsoleIO
-    -productService : ProductService
-    -orderService : OrderService
     +showMenu(admin : User) : void
-    +handleManageStock() : void
-    +handleProcessOrders() : void
   }
   class CatalogMenu {
-    -io : ConsoleIO
-    -productService : ProductService
-    -reviewService : ReviewService
     +showMenu() : void
     +handleBrowseProducts() : void
     +handleSearchProducts() : void
@@ -67,55 +64,108 @@ package "org.example.cli.menu" as menus {
   }
 }
 
+package "org.example.cli.menu.customer" as customerHandlers {
+  class CartMenuHandler
+  class CheckoutMenuHandler
+  class OrderHistoryMenuHandler
+  class ProfileMenuHandler
+  class ReviewMenuHandler
+}
+
+package "org.example.cli.menu.admin" as adminHandlers {
+  class AdminCatalogHandler
+  class AdminOrderHandler
+}
+
+package "org.example.service.api" as serviceApi {
+  interface AuthUseCase
+  interface PasswordRecoveryUseCase
+  interface UserProfileUseCase
+  interface AddressBookUseCase
+  interface CatalogQueryUseCase
+  interface CatalogAdminUseCase
+  interface CartUseCase
+  interface CustomerOrderUseCase
+  interface PaymentUseCase
+  interface OrderFulfillmentUseCase
+  interface ReviewUseCase
+  interface CartCheckoutPort
+  interface ProductAvailabilityPort
+  interface ProductInventoryPort
+  interface ProductLookupPort
+  interface PurchaseHistoryQuery
+  interface UserLookupPort
+}
+
 package "org.example.service" as services {
-  class AuthService {
-    -userStore : Map<String, User>
-    -credentialsStore : Map<String, String>
-    -activeSessions : Map<String, String>
-    -passwordResets : Map<String, PasswordReset>
+  class AuthenticationService {
     +register(fullName : String, email : String, phone : String, password : String) : User
     +login(identifier : String, password : String) : String
     +getAuthenticatedUser(sessionToken : String) : User
     +logout(sessionToken : String) : void
   }
-  class PasswordReset <<record>> {
-    -tokenHash : String
-    -expiresAt : LocalDateTime
+  class PasswordRecoveryService {
+    +requestPasswordReset(identifier : String) : String
+    +resetPassword(identifier : String, code : String, newPassword : String) : void
   }
-  class UserService {
-    -userStore : Map<String, User>
+  class UserProfileService {
+    +findUserById(userId : String) : User
     +getProfile(userId : String) : User
+    +updateProfile(userId : String, fullName : String, phone : String) : void
     +addAddress(userId : String, address : Address) : void
+    +addAddress(userId : String, draft : AddressDraft) : Address
     +updateAddress(userId : String, address : Address) : void
+    +removeAddress(userId : String, addressId : String) : void
+    +setDefaultAddress(userId : String, addressId : String) : void
   }
-  class ProductService {
-    -productStore : Map<String, Product>
-    -categoryStore : Map<String, Category>
+  class CatalogQueryService {
     +getAllActiveProducts() : List<Product>
     +getProductById(productId : String) : Product
-    +addProduct(name : String, desc : String, price : Money, stock : int, categoryId : String) : void
+    +searchProducts(query : String) : List<Product>
+    +filterAndSort(categoryId : String, minPrice : Money, maxPrice : Money, sortBy : String) : List<Product>
+    +getActiveCategories() : List<Category>
+    +getProductsByCategory(categoryId : String) : List<Product>
     +requireAvailableProduct(productId : String, quantity : Quantity) : Product
+  }
+  class CatalogManagementService {
+    +getAllProducts() : List<Product>
+    +addProduct(name : String, desc : String, price : Money, stock : int, categoryId : String) : void
+    +updateProduct(productId : String, name : String, desc : String, price : Money, categoryId : String) : void
+    +deactivateProduct(productId : String) : void
     +adjustStock(productId : String, delta : int) : void
+    +recordSale(productId : String, quantity : Quantity) : void
+    +setProductImages(productId : String, imageUrls : List<String>) : void
   }
   class CartService {
-    -cartStore : Map<String, Cart>
     +getCart(userId : String) : Cart
     +addItem(userId : String, productId : String, quantity : Quantity) : void
+    +updateItemQuantity(userId : String, productId : String, newQuantity : Quantity) : void
+    +removeItem(userId : String, productId : String) : void
+    +clearCart(userId : String) : void
     +removeCheckedOutItems(userId : String, snapshot : List<CartItem>) : void
   }
-  class OrderService {
-    -orderStore : Map<String, Order>
-    -couponStore : Map<String, Coupon>
-    -checkoutSnapshots : Map<String, List<CartItem>>
+  class OrderPricingService {
+    +calculateOrderTotals(cart : Cart, deliveryAddress : Address, couponCode : String) : PriceBreakdown
+  }
+  class OrderCheckoutService {
     +checkout(userId : String, addressId : String, couponCode : String) : Order
+    +cancelOrder(userId : String, orderId : String) : boolean
+    +getOrderHistory(userId : String) : List<Order>
+    +hasPurchasedProduct(userId : String, productId : String) : boolean
+    +getOrderDetails(userId : String, orderId : String) : Order
+  }
+  class OrderPaymentService {
     +processPayment(orderId : String, method : PaymentMethod, simulateSuccess : boolean) : boolean
     +processPayment(userId : String, orderId : String, method : PaymentMethod, simulateSuccess : boolean) : boolean
-    +getOrderDetails(userId : String, orderId : String) : Order
-    +getOrderHistory(userId : String) : List<Order>
+  }
+  class OrderFulfillmentService {
+    +cancelOrder(orderId : String) : boolean
     +updateOrderStatus(orderId : String, newStatus : OrderStatus) : void
+    +getOrderDetails(orderId : String) : Order
+    +getAllOrders() : List<Order>
+    +getOrdersByStatus(status : OrderStatus) : List<Order>
   }
   class ReviewService {
-    -productReviewsStore : Map<String, List<Review>>
     +addReview(userId : String, authorName : String, productId : String, rating : int, comment : String) : void
     +getProductReviews(productId : String) : List<Review>
   }
@@ -185,109 +235,26 @@ package "org.example.model.entity" as entities {
 }
 
 package "org.example.model.vo" as values {
-  class Address <<record>> {
-    -addressId : String
-    -recipientName : String
-    -phone : String
-    -province : String
-    -city : String
-    -streetAddress : String
-    -postalCode : String
-    -title : String
-    -isDefault : boolean
-  }
-  class CartItem <<record>> {
-    -productId : String
-    -productName : String
-    -unitPrice : Money
-    -quantity : Quantity
-    +getLineTotal() : Money
-  }
-  class Category <<record>> {
-    -id : String
-    -name : String
-    -description : String
-    -active : boolean
-  }
-  class ContactInfo <<record>> {
-    -email : String
-    -phone : String
-    +matches(identifier : String) : boolean
-  }
-  class Coupon <<record>> {
-    -code : String
-    -discountPercent : int
-    -maxDiscount : Money
-    -minOrderAmount : Money
-    -expiryDate : LocalDate
-    +isValid(subtotal : Money, currentDate : LocalDate) : boolean
-    +calculateDiscount(subtotal : Money) : Money
-  }
-  class Money <<record>> {
-    -amount : BigDecimal
-    -currency : String
-  }
-  class OrderItem <<record>> {
-    -productId : String
-    -productName : String
-    -unitPrice : Money
-    -quantity : Quantity
-    -lineTotal : Money
-  }
-  class PaymentTransaction <<record>> {
-    -transactionId : String
-    -orderId : String
-    -amount : Money
-    -method : PaymentMethod
-    -status : PaymentStatus
-    -timestamp : LocalDateTime
-    -referenceCode : String
-  }
-  class Quantity <<record>> {
-    -value : int
-  }
-  class Review <<record>> {
-    -reviewId : String
-    -userId : String
-    -authorName : String
-    -productId : String
-    -rating : int
-    -commentText : String
-    -createdAt : LocalDateTime
-  }
+  class Address <<record>>
+  class CartItem <<record>>
+  class Category <<record>>
+  class ContactInfo <<record>>
+  class Coupon <<record>>
+  class Money <<record>>
+  class OrderItem <<record>>
+  class PaymentTransaction <<record>>
+  class Quantity <<record>>
+  class Review <<record>>
 }
 
 package "org.example.model.enums" as enumerations {
-  enum UserRole <<enumeration>> {
-    CUSTOMER
-    ADMIN
-    STOREKEEPER
-  }
-  enum OrderStatus <<enumeration>> {
-    PENDING
-    PAYMENT_FAILED
-    PAID
-    PROCESSING
-    SHIPPED
-    DELIVERED
-    CANCELLED
-  }
-  enum PaymentMethod <<enumeration>> {
-    ONLINE_GATEWAY
-    WALLET
-    CASH_ON_DELIVERY
-  }
-  enum PaymentStatus <<enumeration>> {
-    SUCCESS
-    FAILED
-    CANCELLED
-  }
+  enum UserRole <<enumeration>>
+  enum OrderStatus <<enumeration>>
+  enum PaymentMethod <<enumeration>>
+  enum PaymentStatus <<enumeration>>
 }
 
 package "org.example.util" as utilities {
-  class DataSeeder {
-    {static} +seed(Map<String, User>, Map<String, String>, Map<String, Category>, ProductService, Map<String, Coupon>) : void
-  }
   class PasswordUtil {
     {static} +hashPassword(rawPassword : String) : String
     {static} +verifyPassword(rawPassword : String, storedHash : String) : boolean
@@ -296,6 +263,7 @@ package "org.example.util" as utilities {
 
 package "org.example.exception" as exceptions {
   abstract class ShopException
+  class DataAccessException
   class AuthenticationException
   class CategoryNotFoundException
   class DuplicateUserException
@@ -308,15 +276,15 @@ package "org.example.exception" as exceptions {
   class UnauthorizedActionException
   class UserNotFoundException
 }
+
 package "org.example.service.port" as ports {
   interface CartRepository {
-    +findByUserId(userId : String) : Optional<Cart>
     +getOrCreate(userId : String) : Cart
     +save(cart : Cart) : void
   }
   interface CategoryRepository {
     +findById(categoryId : String) : Optional<Category>
-    +findAll() : List<Category>
+    +findAllActive() : List<Category>
     +save(category : Category) : void
   }
   interface CheckoutSnapshotRepository {
@@ -331,18 +299,12 @@ package "org.example.service.port" as ports {
     +savePasswordHash(userId : String, passwordHash : String) : void
     +findPasswordHashByUserId(userId : String) : Optional<String>
   }
-  interface IdGenerator {
-    +nextId(prefix : String) : String
-  }
   interface OrderRepository {
     +findById(orderId : String) : Optional<Order>
     +findByUserId(userId : String) : List<Order>
+    +findByStatus(status : OrderStatus) : List<Order>
     +findAll() : List<Order>
     +save(order : Order) : void
-  }
-  interface PasswordHasher {
-    +hash(rawPassword : String) : String
-    +matches(rawPassword : String, storedHash : String) : boolean
   }
   interface PasswordResetRepository {
     +saveResetToken(userId : String, token : ResetToken) : void
@@ -356,6 +318,9 @@ package "org.example.service.port" as ports {
   interface ProductRepository {
     +findById(productId : String) : Optional<Product>
     +findAll() : List<Product>
+    +findActiveByCategoryIds(activeCategoryIds : Set<String>) : List<Product>
+    +searchActive(keyword : String, activeCategoryIds : Set<String>) : List<Product>
+    +findActiveFiltered(activeCategoryIds : Set<String>, categoryId : String, minPrice : Money, maxPrice : Money) : List<Product>
     +save(product : Product) : void
   }
   interface ReviewRepository {
@@ -375,94 +340,181 @@ package "org.example.service.port" as ports {
     +existsByPhone(phone : String) : boolean
     +existsByPhoneExcludingUser(phone : String, excludedUserId : String) : boolean
     +save(user : User) : void
-    +findAll() : List<User>
   }
-  interface VerificationCodeGenerator {
-    +nextSixDigitCode() : String
-  }
+  interface IdGenerator
+  interface PasswordHasher
+  interface VerificationCodeGenerator
+  interface DiscountPolicy
+  interface ShippingPolicy
+  interface ProductSortStrategy
+  interface ProductSortRegistry
+  interface PaymentGateway
+  interface PaymentGatewayRegistry
+  class PaymentResult <<record>>
 }
 
 package "org.example.infrastructure.persistence" as persistence {
-  class InMemoryCartRepository {
-    -store : Map<String, Cart>
-  }
-  class InMemoryCategoryRepository {
-    -store : Map<String, Category>
-  }
-  class InMemoryCheckoutSnapshotRepository {
-    -store : Map<String, List<CartItem>>
-  }
-  class InMemoryCouponRepository {
-    -store : Map<String, Coupon>
-  }
-  class InMemoryCredentialRepository {
-    -store : Map<String, String>
-  }
-  class InMemoryOrderRepository {
-    -store : Map<String, Order>
-  }
-  class InMemoryPasswordResetRepository {
-    -store : Map<String, ResetToken>
-  }
-  class InMemoryProductRepository {
-    -store : Map<String, Product>
-  }
-  class InMemoryReviewRepository {
-    -store : Map<String, List<Review>>
-  }
-  class InMemorySessionRepository {
-    -store : Map<String, String>
-  }
-  class InMemoryUserRepository {
-    -store : Map<String, User>
-  }
+  class InMemoryCartRepository
+  class InMemoryCategoryRepository
+  class InMemoryCheckoutSnapshotRepository
+  class InMemoryCouponRepository
+  class InMemoryCredentialRepository
+  class InMemoryOrderRepository
+  class InMemoryPasswordResetRepository
+  class InMemoryProductRepository
+  class InMemoryReviewRepository
+  class InMemorySessionRepository
+  class InMemoryUserRepository
   class RepositoryPreconditions {
     {static} ~requireNonBlank(value : String, fieldName : String) : String
   }
 }
 
 package "org.example.infrastructure.security" as security {
-  class RandomVerificationCodeGenerator {
-    -random : SecureRandom
-  }
+  class RandomVerificationCodeGenerator
   class Sha256PasswordHasher
   class UuidIdGenerator
+}
+
+package "org.example.infrastructure.seed" as seed {
+  class ApplicationDataSeeder {
+    +seed() : void
+  }
+}
+
+package "org.example.infrastructure.pricing" as pricing {
+  class CouponDiscountPolicy
+  class FreeShippingPolicy
+}
+
+package "org.example.infrastructure.catalog" as catalogInfra {
+  class MapProductSortRegistry
+}
+
+package "org.example.infrastructure.payment" as paymentInfra {
+  class MapPaymentGatewayRegistry
 }
 
 class RuntimeException <<JDK>>
 class IllegalArgumentException <<JDK>>
 
-Main ..> DataSeeder
+' Composition Root wiring
+Main ..> ApplicationDataSeeder
 Main ..> MainMenuController
-DataSeeder ..> ProductService
-DataSeeder ..> PasswordUtil
-MainMenuController --> GuestMenu : guestMenu
-MainMenuController --> CustomerMenu : customerMenu
-MainMenuController --> AdminMenu : adminMenu
-MainMenuController --> ConsoleIO : io
-MainMenuController --> "0..1" AuthService : authService
-GuestMenu "0..1" *--> "1" CatalogMenu : catalogMenu
-CustomerMenu "0..1" *--> "1" CatalogMenu : catalogMenu
-GuestMenu --> AuthService : authService
-CustomerMenu --> CartService : cartService
-CustomerMenu --> OrderService : orderService
+ApplicationDataSeeder ..> UserRepository
+ApplicationDataSeeder ..> CredentialRepository
+ApplicationDataSeeder ..> CategoryRepository
+ApplicationDataSeeder ..> CatalogManagementService
+ApplicationDataSeeder ..> CouponRepository
+ApplicationDataSeeder ..> PasswordHasher
 
-AuthService +-- PasswordReset
-AuthService ..> PasswordUtil
-UserService --> "0..*" User : userStore
-ProductService --> "0..*" Product : productStore
-ProductService --> "0..*" Category : categoryStore
-CartService --> ProductService : productService
-CartService --> "0..*" Cart : cartStore
-OrderService --> "0..1" CartService : cartService
-OrderService --> "0..1" ProductService : productService
-OrderService --> "0..1" UserService : userService
-OrderService --> "0..*" Order : orderStore
-OrderService --> "0..*" Coupon : couponStore
-ReviewService --> OrderService : orderService
-ReviewService --> ProductService : productService
-ReviewService --> "0..*" Review : productReviewsStore
+' CLI layer (depends only on service.api, never on service.port or infrastructure)
+ConsoleIO ..|> TerminalIO
+TerminalIO --|> InputReader
+TerminalIO --|> OutputWriter
+GuestMenu ..|> UnauthenticatedMenu
+CustomerMenu ..|> AuthenticatedMenu
+AdminMenu ..|> AuthenticatedMenu
+MainMenuController --> UnauthenticatedMenu
+MainMenuController --> "0..*" AuthenticatedMenu
+MainMenuController --> AuthUseCase
+MainMenuController --> OutputWriter
+GuestMenu --> AuthUseCase
+GuestMenu --> PasswordRecoveryUseCase
+GuestMenu --> CatalogMenu
+CustomerMenu --> CatalogMenu
+CustomerMenu --> CartMenuHandler
+CustomerMenu --> CheckoutMenuHandler
+CustomerMenu --> OrderHistoryMenuHandler
+CustomerMenu --> ReviewMenuHandler
+CustomerMenu --> ProfileMenuHandler
+AdminMenu --> AdminCatalogHandler
+AdminMenu --> AdminOrderHandler
+CatalogMenu --> CatalogQueryUseCase
+CatalogMenu --> ReviewUseCase
+CatalogMenu --> ProductTablePrinter
+CartMenuHandler --> CartUseCase
+CartMenuHandler --> CatalogQueryUseCase
+CheckoutMenuHandler --> CartUseCase
+CheckoutMenuHandler --> CustomerOrderUseCase
+CheckoutMenuHandler --> PaymentUseCase
+CheckoutMenuHandler --> ProfileMenuHandler
+OrderHistoryMenuHandler --> CustomerOrderUseCase
+OrderHistoryMenuHandler --> PaymentUseCase
+ProfileMenuHandler --> UserProfileUseCase
+ProfileMenuHandler --> AddressBookUseCase
+ReviewMenuHandler --> ReviewUseCase
+AdminCatalogHandler --> CatalogAdminUseCase
+AdminCatalogHandler --> CatalogQueryUseCase
+AdminOrderHandler --> OrderFulfillmentUseCase
 
+' Service implementations
+AuthenticationService ..|> AuthUseCase
+PasswordRecoveryService ..|> PasswordRecoveryUseCase
+UserProfileService ..|> UserProfileUseCase
+UserProfileService ..|> AddressBookUseCase
+UserProfileService ..|> UserLookupPort
+CatalogQueryService ..|> CatalogQueryUseCase
+CatalogQueryService ..|> ProductAvailabilityPort
+CatalogQueryService ..|> ProductLookupPort
+CatalogManagementService ..|> CatalogAdminUseCase
+CatalogManagementService ..|> ProductInventoryPort
+CartService ..|> CartUseCase
+CartService ..|> CartCheckoutPort
+OrderCheckoutService ..|> CustomerOrderUseCase
+OrderCheckoutService ..|> PurchaseHistoryQuery
+OrderPaymentService ..|> PaymentUseCase
+OrderFulfillmentService ..|> OrderFulfillmentUseCase
+ReviewService ..|> ReviewUseCase
+
+' Service dependencies on ports & narrow inter-service APIs
+AuthenticationService --> UserRepository
+AuthenticationService --> CredentialRepository
+AuthenticationService --> SessionRepository
+AuthenticationService --> PasswordHasher
+AuthenticationService --> IdGenerator
+PasswordRecoveryService --> UserRepository
+PasswordRecoveryService --> CredentialRepository
+PasswordRecoveryService --> SessionRepository
+PasswordRecoveryService --> PasswordResetRepository
+PasswordRecoveryService --> PasswordHasher
+PasswordRecoveryService --> VerificationCodeGenerator
+UserProfileService --> UserRepository
+UserProfileService --> IdGenerator
+CatalogQueryService --> ProductRepository
+CatalogQueryService --> CategoryRepository
+CatalogQueryService --> ProductSortRegistry
+CatalogManagementService --> ProductRepository
+CatalogManagementService --> CategoryRepository
+CatalogManagementService --> IdGenerator
+CartService --> CartRepository
+CartService --> ProductAvailabilityPort
+OrderPricingService --> DiscountPolicy
+OrderPricingService --> ShippingPolicy
+OrderCheckoutService --> OrderRepository
+OrderCheckoutService --> CheckoutSnapshotRepository
+OrderCheckoutService --> CartCheckoutPort
+OrderCheckoutService --> UserLookupPort
+OrderCheckoutService --> ProductAvailabilityPort
+OrderCheckoutService --> ProductInventoryPort
+OrderCheckoutService --> OrderPricingService
+OrderCheckoutService --> IdGenerator
+OrderPaymentService --> OrderRepository
+OrderPaymentService --> CheckoutSnapshotRepository
+OrderPaymentService --> CartCheckoutPort
+OrderPaymentService --> ProductAvailabilityPort
+OrderPaymentService --> ProductInventoryPort
+OrderPaymentService --> PaymentGatewayRegistry
+OrderPaymentService --> IdGenerator
+OrderFulfillmentService --> OrderRepository
+OrderFulfillmentService --> CheckoutSnapshotRepository
+OrderFulfillmentService --> ProductInventoryPort
+ReviewService --> ReviewRepository
+ReviewService --> ProductRepository
+ReviewService --> PurchaseHistoryQuery
+ReviewService --> IdGenerator
+
+' Domain relationships
 User --> "0..*" Address : addresses
 User ..> ContactInfo
 User --> UserRole : role
@@ -479,51 +531,42 @@ OrderItem "0..*" --> "1" Money : unitPrice
 OrderItem "0..*" --> "1" Quantity : quantity
 PaymentTransaction "0..*" --> "1" Money : amount
 
-ShopException -right-|> RuntimeException
-IllegalArgumentException -right-|> RuntimeException
-AuthenticationException -right-|> ShopException
-CategoryNotFoundException -right-|> ShopException
-DuplicateUserException -right-|> ShopException
-InsufficientStockException -right-|> ShopException
-InvalidCouponException -right-|> ShopException
-InvalidInputException -right-|> IllegalArgumentException
-InvalidOrderStateException -right-|> ShopException
-OrderNotFoundException -right-|> ShopException
-ProductNotFoundException -right-|> ShopException
-UnauthorizedActionException -right-|> ShopException
-UserNotFoundException -right-|> ShopException
+' Exception hierarchy
+ShopException --|> RuntimeException
+DataAccessException --|> RuntimeException
+IllegalArgumentException --|> RuntimeException
+AuthenticationException --|> ShopException
+CategoryNotFoundException --|> ShopException
+DuplicateUserException --|> ShopException
+InsufficientStockException --|> ShopException
+InvalidCouponException --|> ShopException
+InvalidInputException --|> IllegalArgumentException
+InvalidOrderStateException --|> ShopException
+OrderNotFoundException --|> ShopException
+ProductNotFoundException --|> ShopException
+UnauthorizedActionException --|> ShopException
+UserNotFoundException --|> ShopException
+
+' Infrastructure implementations of service.port
 PasswordResetRepository +-- ResetToken
-InMemoryCartRepository .right.|> CartRepository
-InMemoryCategoryRepository .right.|> CategoryRepository
-InMemoryCheckoutSnapshotRepository .right.|> CheckoutSnapshotRepository
-InMemoryCouponRepository .right.|> CouponRepository
-InMemoryCredentialRepository .right.|> CredentialRepository
-InMemoryOrderRepository .right.|> OrderRepository
-InMemoryPasswordResetRepository .right.|> PasswordResetRepository
-InMemoryProductRepository .right.|> ProductRepository
-InMemoryReviewRepository .right.|> ReviewRepository
-InMemorySessionRepository .right.|> SessionRepository
-InMemoryUserRepository .right.|> UserRepository
-RandomVerificationCodeGenerator .right.|> VerificationCodeGenerator
-Sha256PasswordHasher .right.|> PasswordHasher
-UuidIdGenerator .right.|> IdGenerator
-CartRepository -[hidden]down- CheckoutSnapshotRepository
-InMemoryCartRepository -[hidden]down- InMemoryCheckoutSnapshotRepository
-CategoryRepository -[hidden]down- CouponRepository
-InMemoryCategoryRepository -[hidden]down- InMemoryCouponRepository
-CheckoutSnapshotRepository -[hidden]down- CredentialRepository
-InMemoryCheckoutSnapshotRepository -[hidden]down- InMemoryCredentialRepository
-CouponRepository -[hidden]down- OrderRepository
-InMemoryCouponRepository -[hidden]down- InMemoryOrderRepository
-CredentialRepository -[hidden]down- PasswordResetRepository
-InMemoryCredentialRepository -[hidden]down- InMemoryPasswordResetRepository
-OrderRepository -[hidden]down- ProductRepository
-InMemoryOrderRepository -[hidden]down- InMemoryProductRepository
-PasswordResetRepository -[hidden]down- ReviewRepository
-InMemoryPasswordResetRepository -[hidden]down- InMemoryReviewRepository
-ProductRepository -[hidden]down- SessionRepository
-InMemoryProductRepository -[hidden]down- InMemorySessionRepository
-ReviewRepository -[hidden]down- UserRepository
-InMemoryReviewRepository -[hidden]down- InMemoryUserRepository
+InMemoryCartRepository ..|> CartRepository
+InMemoryCategoryRepository ..|> CategoryRepository
+InMemoryCheckoutSnapshotRepository ..|> CheckoutSnapshotRepository
+InMemoryCouponRepository ..|> CouponRepository
+InMemoryCredentialRepository ..|> CredentialRepository
+InMemoryOrderRepository ..|> OrderRepository
+InMemoryPasswordResetRepository ..|> PasswordResetRepository
+InMemoryProductRepository ..|> ProductRepository
+InMemoryReviewRepository ..|> ReviewRepository
+InMemorySessionRepository ..|> SessionRepository
+InMemoryUserRepository ..|> UserRepository
+RandomVerificationCodeGenerator ..|> VerificationCodeGenerator
+Sha256PasswordHasher ..|> PasswordHasher
 Sha256PasswordHasher ..> PasswordUtil
+UuidIdGenerator ..|> IdGenerator
+CouponDiscountPolicy ..|> DiscountPolicy
+CouponDiscountPolicy --> CouponRepository
+FreeShippingPolicy ..|> ShippingPolicy
+MapProductSortRegistry ..|> ProductSortRegistry
+MapPaymentGatewayRegistry ..|> PaymentGatewayRegistry
 @enduml

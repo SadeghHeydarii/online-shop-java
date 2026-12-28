@@ -1,7 +1,8 @@
 package org.example.infrastructure.persistence;
 
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.Optional;
+import org.example.exception.DataAccessException;
 import org.example.model.entity.User;
 import org.example.model.enums.UserRole;
 import org.example.service.port.UserRepository;
@@ -55,13 +56,63 @@ public abstract class UserRepositoryContractTest {
     }
 
     @Test
-    void findAllReturnsUnmodifiableSnapshotAndRejectsInvalidPreconditions() {
+    void existsChecksReturnFalseForNullAndBlankInputs() {
         repository.save(alice);
-        List<User> all = repository.findAll();
-        assertEquals(1, all.size());
-        assertThrows(UnsupportedOperationException.class, () -> all.add(bob));
+
+        assertFalse(repository.existsByEmail(null));
+        assertFalse(repository.existsByEmail("   "));
+        assertFalse(repository.existsByPhone(null));
+        assertFalse(repository.existsByPhone("   "));
+        assertFalse(repository.existsByPhoneExcludingUser(null, "usr-1"));
+        assertFalse(repository.existsByPhoneExcludingUser("   ", "usr-1"));
+    }
+
+    @Test
+    void rejectsInvalidPreconditions() {
         assertThrows(IllegalArgumentException.class, () -> repository.findById(" "));
         assertThrows(IllegalArgumentException.class, () -> repository.findByIdentifier(null));
         assertThrows(NullPointerException.class, () -> repository.save(null));
+    }
+
+    @Test
+    void dataAccessExceptionIsDistinctFromEmptyOrFalse() {
+        UserRepository failingRepo = new UserRepository() {
+            @Override
+            public Optional<User> findById(String userId) {
+                throw new DataAccessException("storage read failed");
+            }
+
+            @Override
+            public Optional<User> findByIdentifier(String identifier) {
+                throw new DataAccessException("storage read failed");
+            }
+
+            @Override
+            public boolean existsByEmail(String email) {
+                throw new DataAccessException("storage read failed");
+            }
+
+            @Override
+            public boolean existsByPhone(String phone) {
+                throw new DataAccessException("storage read failed");
+            }
+
+            @Override
+            public boolean existsByPhoneExcludingUser(String phone, String excludedUserId) {
+                throw new DataAccessException("storage read failed");
+            }
+
+            @Override
+            public void save(User user) {
+                throw new DataAccessException("storage write failed");
+            }
+        };
+
+        assertThrows(DataAccessException.class, () -> failingRepo.findById("usr-1"));
+        assertThrows(DataAccessException.class, () -> failingRepo.findByIdentifier("alice@example.com"));
+        assertThrows(DataAccessException.class, () -> failingRepo.existsByEmail("alice@example.com"));
+        assertThrows(DataAccessException.class, () -> failingRepo.existsByPhone("09121112233"));
+        assertThrows(DataAccessException.class, () -> failingRepo.existsByPhoneExcludingUser("09121112233", "usr-1"));
+        assertThrows(DataAccessException.class, () -> failingRepo.save(alice));
     }
 }

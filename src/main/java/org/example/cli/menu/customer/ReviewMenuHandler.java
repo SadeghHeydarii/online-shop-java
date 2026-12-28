@@ -3,6 +3,7 @@ package org.example.cli.menu.customer;
 import java.util.Objects;
 import org.example.cli.io.InputReader;
 import org.example.cli.io.OutputWriter;
+import org.example.exception.DataAccessException;
 import org.example.exception.ShopException;
 import org.example.exception.UnauthorizedActionException;
 import org.example.model.entity.User;
@@ -55,6 +56,8 @@ public class ReviewMenuHandler {
             out.printInfo("Note: You must have purchased and paid for this item in a previous order before reviewing it.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Failed to submit review: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
         }
     }
 }

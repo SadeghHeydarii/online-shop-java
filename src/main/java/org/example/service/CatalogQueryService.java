@@ -2,8 +2,9 @@ package org.example.service;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.example.exception.InsufficientStockException;
 import org.example.exception.InvalidInputException;
 import org.example.model.entity.Product;
@@ -46,8 +47,7 @@ public class CatalogQueryService implements CatalogQueryUseCase, ProductAvailabi
 
     @Override
     public List<Product> getAllActiveProducts() {
-        return productRepository.findAll().stream()
-                .filter(product -> CatalogLookupSupport.isVisible(product, categoryRepository))
+        return productRepository.findActiveByCategoryIds(activeCategoryIds()).stream()
                 .sorted(Comparator.comparing(Product::getName).thenComparing(Product::getId))
                 .toList();
     }
@@ -62,10 +62,8 @@ public class CatalogQueryService implements CatalogQueryUseCase, ProductAvailabi
         if (query == null || query.length() > MAX_SEARCH_LENGTH) {
             throw new InvalidInputException("Search text must be at most " + MAX_SEARCH_LENGTH + " characters");
         }
-        String term = query.trim().toLowerCase(Locale.ROOT);
-        return getAllActiveProducts().stream()
-                .filter(product -> product.getName().toLowerCase(Locale.ROOT).contains(term)
-                        || product.getDescription().toLowerCase(Locale.ROOT).contains(term))
+        return productRepository.searchActive(query, activeCategoryIds()).stream()
+                .sorted(Comparator.comparing(Product::getName).thenComparing(Product::getId))
                 .toList();
     }
 
@@ -76,28 +74,21 @@ public class CatalogQueryService implements CatalogQueryUseCase, ProductAvailabi
         }
 
         Comparator<Product> primaryComparator = sortRegistry.resolve(sortBy).comparator();
-        var stream = getAllActiveProducts().stream();
+        String normalizedCategoryId = null;
 
         if (categoryId != null && !categoryId.isBlank() && !categoryId.trim().equalsIgnoreCase("ALL")) {
             Category category = CatalogLookupSupport.requireActiveCategory(categoryRepository, categoryId);
-            stream = stream.filter(product -> product.getCategoryId().equals(category.id()));
+            normalizedCategoryId = category.id();
         }
 
-        if (minPrice != null) {
-            stream = stream.filter(product -> !product.getPrice().isLessThan(minPrice));
-        }
-
-        if (maxPrice != null) {
-            stream = stream.filter(product -> !maxPrice.isLessThan(product.getPrice()));
-        }
-
-        return stream.sorted(primaryComparator.thenComparing(Product::getId)).toList();
+        return productRepository.findActiveFiltered(activeCategoryIds(), normalizedCategoryId, minPrice, maxPrice).stream()
+                .sorted(primaryComparator.thenComparing(Product::getId))
+                .toList();
     }
 
     @Override
     public List<Category> getActiveCategories() {
-        return categoryRepository.findAll().stream()
-                .filter(Category::active)
+        return categoryRepository.findAllActive().stream()
                 .sorted(Comparator.comparing(Category::name).thenComparing(Category::id))
                 .toList();
     }
@@ -105,9 +96,15 @@ public class CatalogQueryService implements CatalogQueryUseCase, ProductAvailabi
     @Override
     public List<Product> getProductsByCategory(String categoryId) {
         Category category = CatalogLookupSupport.requireActiveCategory(categoryRepository, categoryId);
-        return getAllActiveProducts().stream()
-                .filter(product -> product.getCategoryId().equals(category.id()))
+        return productRepository.findActiveByCategoryIds(Set.of(category.id())).stream()
+                .sorted(Comparator.comparing(Product::getName).thenComparing(Product::getId))
                 .toList();
+    }
+
+    private Set<String> activeCategoryIds() {
+        return categoryRepository.findAllActive().stream()
+                .map(Category::id)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Override

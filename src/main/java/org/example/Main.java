@@ -104,7 +104,7 @@ public class Main {
         var recoveryService = new PasswordRecoveryService(
                 userRepository, credentialRepository, sessionRepository, passwordResetRepository,
                 passwordHasher, verificationCodeGenerator, clock);
-        var profileService = new UserProfileService(userRepository);
+        var profileService = new UserProfileService(userRepository, idGenerator);
         var catalogQueryService = new CatalogQueryService(productRepository, categoryRepository, sortRegistry);
         var catalogManagementService = new CatalogManagementService(
                 productRepository, categoryRepository, idGenerator, clock);
@@ -119,7 +119,7 @@ public class Main {
         var fulfillmentService = new OrderFulfillmentService(
                 orderRepository, snapshotRepository, catalogManagementService);
         var reviewService = new ReviewService(
-                reviewRepository, catalogQueryService, checkoutService, idGenerator, clock);
+                reviewRepository, productRepository, checkoutService, idGenerator, clock);
 
         // Initial storefront seed data
         new ApplicationDataSeeder(
@@ -133,7 +133,7 @@ public class Main {
         CatalogMenu catalogMenu = new CatalogMenu(catalogQueryService, reviewService, tablePrinter, io);
 
         CartMenuHandler cartHandler = new CartMenuHandler(cartService, catalogQueryService, tablePrinter, io, io);
-        ProfileMenuHandler profileHandler = new ProfileMenuHandler(profileService, profileService, idGenerator, io, io);
+        ProfileMenuHandler profileHandler = new ProfileMenuHandler(profileService, profileService, io, io);
         CheckoutMenuHandler checkoutHandler = new CheckoutMenuHandler(
                 cartService, checkoutService, paymentService, profileHandler, io, io);
         OrderHistoryMenuHandler orderHistoryHandler = new OrderHistoryMenuHandler(

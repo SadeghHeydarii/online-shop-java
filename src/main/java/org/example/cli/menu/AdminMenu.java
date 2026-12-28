@@ -6,6 +6,7 @@ import org.example.cli.io.InputReader;
 import org.example.cli.io.OutputWriter;
 import org.example.cli.menu.admin.AdminCatalogHandler;
 import org.example.cli.menu.admin.AdminOrderHandler;
+import org.example.exception.DataAccessException;
 import org.example.exception.ShopException;
 import org.example.model.entity.User;
 import org.example.model.enums.UserRole;
@@ -87,6 +88,8 @@ public class AdminMenu implements AuthenticatedMenu {
                 return;
             } catch (ShopException | IllegalArgumentException e) {
                 out.printError(e.getMessage());
+            } catch (DataAccessException e) {
+                out.printError("Storage error: " + e.getMessage());
             }
         }
     }

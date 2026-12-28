@@ -4,7 +4,7 @@ skinparam shadowing false
 node "Local workstation" as workstation <<device>> {
   node "Terminal" as terminal
   node "Java 21 JVM" as jvm <<executionEnvironment>> {
-    artifact "target/classes" as classes
+    artifact "target/classes\ntarget/online-shop-1.0.0.jar" as classes
   }
   terminal -- jvm : System.in / System.out
 }
@@ -14,8 +14,9 @@ classes ..> app : <<manifest>>
 
 note right of classes
   org.example.Main is the entry point.
-  Main creates the in-memory stores at startup.
-  Repository and security implementations ship
-  in the same target/classes directory.
+  Main wires repositories, registries, policies,
+  services, ApplicationDataSeeder, and CLI menus.
+  All adapters ship in target/classes and are
+  packaged into target/online-shop-1.0.0.jar.
 end note
 @enduml

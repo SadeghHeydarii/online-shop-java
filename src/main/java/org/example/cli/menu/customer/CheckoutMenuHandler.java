@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import org.example.cli.io.InputReader;
 import org.example.cli.io.OutputWriter;
+import org.example.exception.DataAccessException;
 import org.example.exception.ShopException;
 import org.example.model.entity.Cart;
 import org.example.model.entity.Order;
@@ -53,16 +54,23 @@ public class CheckoutMenuHandler {
     public void handleCheckout(User customer) {
         Objects.requireNonNull(customer, "customer cannot be null");
         out.printHeader("Order Checkout");
-        Cart cart = cartUseCase.getCart(customer.getId());
-        if (cart.isEmpty()) {
-            out.printWarning("Your shopping cart is empty. Add products before proceeding to checkout.");
-            return;
-        }
+        Cart cart;
+        List<Address> addresses;
+        try {
+            cart = cartUseCase.getCart(customer.getId());
+            if (cart.isEmpty()) {
+                out.printWarning("Your shopping cart is empty. Add products before proceeding to checkout.");
+                return;
+            }
 
-        CartMenuHandler.printCart(out, cart);
+            CartMenuHandler.printCart(out, cart);
 
-        List<Address> addresses = resolveDeliveryAddresses(customer.getId());
-        if (addresses.isEmpty()) {
+            addresses = resolveDeliveryAddresses(customer.getId());
+            if (addresses.isEmpty()) {
+                return;
+            }
+        } catch (DataAccessException e) {
+            out.printError("Storage error while preparing checkout: " + e.getMessage());
             return;
         }
 
@@ -77,6 +85,9 @@ public class CheckoutMenuHandler {
             order = customerOrderUseCase.checkout(customer.getId(), addressId, couponCode);
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Checkout failed: " + e.getMessage());
+            return;
+        } catch (DataAccessException e) {
+            out.printError("Storage error during checkout: " + e.getMessage());
             return;
         }
 
@@ -160,6 +171,8 @@ public class CheckoutMenuHandler {
             }
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Payment processing error: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error during payment processing: " + e.getMessage());
         }
     }
 }

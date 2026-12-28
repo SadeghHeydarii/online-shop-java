@@ -64,7 +64,7 @@ class AuthenticatedMenuContractTest {
         var orderRepository = new InMemoryOrderRepository();
         var snapshotRepository = new InMemoryCheckoutSnapshotRepository();
 
-        var profileService = new UserProfileService(userRepository);
+        var profileService = new UserProfileService(userRepository, idGenerator);
         var catalogQuery = new CatalogQueryService(
                 productRepository, categoryRepository, new MapProductSortRegistry(new DefaultNameSort()));
         var catalogMgmt = new CatalogManagementService(productRepository, categoryRepository, idGenerator, clock);
@@ -79,7 +79,7 @@ class AuthenticatedMenuContractTest {
                 new MapPaymentGatewayRegistry(new OnlinePaymentGateway(idGenerator)), idGenerator, clock);
         var fulfillmentService = new OrderFulfillmentService(orderRepository, snapshotRepository, catalogMgmt);
         var reviewService = new ReviewService(
-                new InMemoryReviewRepository(), catalogQuery, checkoutService, idGenerator, clock);
+                new InMemoryReviewRepository(), productRepository, checkoutService, idGenerator, clock);
 
         ConsoleIO io = new ConsoleIO(
                 new ByteArrayInputStream("0\n".getBytes(StandardCharsets.UTF_8)),
@@ -87,7 +87,7 @@ class AuthenticatedMenuContractTest {
         );
         ProductTablePrinter printer = new ProductTablePrinter(io);
         CatalogMenu catalogMenu = new CatalogMenu(catalogQuery, reviewService, printer, io);
-        ProfileMenuHandler profileHandler = new ProfileMenuHandler(profileService, profileService, idGenerator, io, io);
+        ProfileMenuHandler profileHandler = new ProfileMenuHandler(profileService, profileService, io, io);
 
         CustomerMenu customerMenu = new CustomerMenu(
                 catalogMenu,
