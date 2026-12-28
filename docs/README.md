@@ -10,6 +10,20 @@
 ```text
 docs/
 ├── README.md                                 # راهنمای جامع ساختار و دستورالعمل‌های مستندسازی
+├── solid-refactoring-summary.md              # خلاصه بازآرایی اصول SOLID و راهنمای تحویل به UML (فاز دوم)
+├── layered-architecture/                     # مستندات طراحی و معماری لایه‌ای (فاز سوم)
+│   ├── layer-responsibility-tables.md        # نگاشت لایه‌ها و جداول مسئولیت تمام Use Caseها
+│   ├── layered-architecture.puml             # دیاگرام PlantUML معماری لایه‌ای هدف
+│   └── phase3-report-cover.md                # کاور و شناسنامه تیم برای تحویل فاز سوم
+├── uml/                                      # دیاگرام‌های UML پروژه (PlantUML و PDF)
+│   ├── online-shop-uml-diagrams.pdf          # خروجی PDF دیاگرام‌های UML (نیازمند بازتولید با PlantUML پس از ویرایش .puml)
+│   └── plantuml/                             # سورس‌های متنی PlantUML (همگام‌سازی‌شده با معماری لایه‌ای فاز ۳)
+│       ├── 01-class.puml
+│       ├── 02-object.puml
+│       ├── 03-activity.puml
+│       ├── 04-component.puml
+│       ├── 05-deployment.puml
+│       └── 06-sequence.puml
 └── domain-model/                             # مشخصات فنی و مدل دامنه (فاز دوم پروژه)
     ├── domain-model-specification.md         # سند اصلی و خط مبنای ویرایشی به زبان Markdown (۱۰ فصل کامل)
     ├── domain-model-specification.tex        # سورس کد XeLaTeX با فونت وزیرمتن و بسته‌های فارسی‌ساز

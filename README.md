@@ -170,19 +170,34 @@ The code is organized around domain behavior, use cases, and terminal interactio
 | Composition root | `src/main/java/org/example/Main.java` | Instantiates repositories, registries, policies, cohesive services, `ApplicationDataSeeder`, and polymorphic CLI menus |
 | Domain model | `src/main/java/org/example/model/` | Entities, immutable records (value objects), enums, and `checkRep()` invariants (zero outward dependencies) |
 | Service & use-case APIs | `src/main/java/org/example/service/api/` | 17 segregated inbound use-case and narrow inter-service interfaces (ISP) |
-| Outbound ports & strategies | `src/main/java/org/example/service/port/` | 19 repository, security, ID/clock, pricing, sort, and payment-gateway ports (DIP/OCP) |
+| Outbound ports & strategies | `src/main/java/org/example/service/port/` | 21 repository, security, ID/clock, pricing, sort, and payment-gateway ports (DIP/OCP): 11 `*Repository` interfaces and 10 non-repository ports |
 | Application services | `src/main/java/org/example/service/` | Cohesive single-responsibility services for auth, recovery, profiles, catalog query/admin, carts, checkout, pricing, payment, fulfillment, and reviews |
 | Infrastructure adapters | `src/main/java/org/example/infrastructure/` | In-memory repositories, payment gateways, coupon/shipping policies, catalog sort strategies, security generators, and `ApplicationDataSeeder` |
 | Command-line interface | `src/main/java/org/example/cli/` | Segregated `InputReader`/`OutputWriter` ports, `ProductTablePrinter`, polymorphic `AuthenticatedMenu`/`UnauthenticatedMenu`, focused customer/admin handlers, and `MainMenuController` |
-| Application exceptions | `src/main/java/org/example/exception/` | `ShopException` domain hierarchy plus `InvalidInputException` (`IllegalArgumentException`) guards |
+| Application exceptions | `src/main/java/org/example/exception/` | `ShopException` domain hierarchy, `InvalidInputException` (`IllegalArgumentException`) guards, and `DataAccessException` (`RuntimeException`) for storage failures |
 | Utilities | `src/main/java/org/example/util/` | Low-level SHA-256 hashing helper (`PasswordUtil`) |
-| Tests | `src/test/java/org/example/` | 567 JUnit 5 tests spanning domain invariants, abstract LSP contract suites, isolated port-mocked service tests, CLI handlers, E2E flows, and regression coverage |
-| Documentation | `docs/` | Domain specification, diagrams, LaTeX build scripts, and [SOLID refactoring & UML handoff summary](docs/solid-refactoring-summary.md) |
+| Tests | `src/test/java/org/example/` | 594 JUnit 5 tests spanning domain invariants, abstract LSP contract suites, isolated port-mocked service tests, CLI handlers, E2E flows, and regression coverage |
+| Documentation | `docs/` | Domain specification, Phase 2 [SOLID refactoring summary](docs/solid-refactoring-summary.md), Phase 3 [layered architecture docs](docs/layered-architecture/), and [UML diagrams](docs/uml/plantuml/) |
 | Build configuration | `pom.xml` | Java 21, JUnit 5.10.2, Surefire (`-ea`), and `exec-maven-plugin` configuration |
 
 The main entities are `User`, `Product`, `Cart`, and `Order`. Java records represent values such as `Money`, `Quantity`, `Address`, `ContactInfo`, cart and order items, categories, coupons, reviews, and payment transactions.
 
 High-level services depend strictly on `service.api` and `service.port` abstractions plus injectable `Clock`, `IdGenerator`, `PasswordHasher`, and `VerificationCodeGenerator` ports. Open-Closed registries (`MapProductSortRegistry` and `MapPaymentGatewayRegistry`) eliminate switch-based sorting and payment routing, while `Main` wires all adapters cleanly into polymorphic `GuestMenu`, `CustomerMenu`, and `AdminMenu` dashboards.
+
+### Phase 3 Layered Architecture Mapping
+
+The Phase 3 refactoring preserves the existing package structure and enforces a strict one-way `Controller -> Service -> Repository` flow:
+
+| Document Layer | Project Package | Key Notes |
+| --- | --- | --- |
+| Controller | `org.example.cli`, `cli.io`, `cli.view`, `cli.menu.*` | Collects/validates input format, invokes `service.api` only (zero `service.port` or infrastructure imports), and catches `DataAccessException` separately from domain errors |
+| Service | `org.example.service`, `org.example.service.api` | Enforces business rules, owns ID generation (e.g. `UserProfileService` via `AddressDraft`), and orchestrates repositories via ports |
+| Repository (Interface) | `org.example.service.port` (`*Repository`) | 11 repository ports with 4-part contracts (inputs, success/post-condition, empty result, `DataAccessException`) and explicit use-case mappings |
+| Repository (In-Memory Impl) | `org.example.infrastructure.persistence` | 11 `InMemory*Repository` adapters plus `RepositoryPreconditions`, including pushed-down order-status and catalog queries |
+| Composition Root / DI | `org.example.Main` | Instantiates all repositories, registries, policies, services, `ApplicationDataSeeder`, and CLI menus once at startup |
+| Domain & Exceptions | `org.example.model.*`, `org.example.exception.*` | Distinguishes `DataAccessException` (technical storage failure) from `ShopException`, `InvalidInputException`, and empty results (`Optional.empty()` / empty list) |
+
+Key Phase 3 cleanups include pushing order-status and active-catalog filtering queries into repositories, removing unused repository methods (`UserRepository.findAll()`, `CartRepository.findByUserId()`, and `CategoryRepository.findAll()`), moving `IdGenerator` out of `ProfileMenuHandler`, throwing `InvalidInputException` consistently on null login inputs, and handling `DataAccessException` distinctly across the CLI layer.
 
 ## Testing
 
@@ -207,7 +222,11 @@ Maven Surefire enables assertions during tests and writes reports to `target/sur
 The detailed design documents are maintained in Persian:
 
 - [Documentation guide](docs/README.md)
+- [Phase 3 Layer Responsibility Tables](docs/layered-architecture/layer-responsibility-tables.md)
+- [Phase 3 Layered Architecture Diagram (PlantUML)](docs/layered-architecture/layered-architecture.puml)
+- [Phase 3 Report Cover & Team Metadata](docs/layered-architecture/phase3-report-cover.md)
 - [SOLID Refactoring Summary & UML Handoff Guide](docs/solid-refactoring-summary.md)
+- [UML PlantUML Sources](docs/uml/plantuml/)
 - [Domain model specification — Markdown](docs/domain-model/domain-model-specification.md)
 - [Domain model specification — PDF](docs/domain-model/domain-model-specification.pdf)
 - [Domain model specification — LaTeX source](docs/domain-model/domain-model-specification.tex)
@@ -235,5 +254,5 @@ Document build scripts are under `docs/domain-model/build/`. They are separate f
 - **Instructor:** Dr. Hanieh Fallah
 - **Head teaching assistant:** Amir Mohammad Zaker
 - **Team Members:**
-  - **Mohammad Sadegh Heydari** — Phase 2 SOLID Refactoring, Architecture Verification & Git Workflow
-  - **Mohammad Aali** — Code Review & Phase 2 UML Design Modeling
+  - **Mohammad Sadegh Heydari (`member-1`)** — Phase 2 SOLID Refactoring, Architecture Verification & Git Workflow; Phase 3 `DataAccessException` foundation, order/catalog/review repository contracts & pushed-down queries, `ReviewService` rating persistence, and order/catalog/admin CLI error handling
+  - **Mohammad Aali (`member-2`)** — Code Review & Phase 2 UML Design Modeling; Phase 3 layer responsibility tables & layered PlantUML diagram, auth/session/cart repository contracts & unused method cleanup, `ProfileMenuHandler` / `UserProfileService` boundary cleanup, auth/profile/cart CLI `DataAccessException` handling, UML/README synchronization, and report cover
