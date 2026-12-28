@@ -97,5 +97,5 @@
    - **`ShopException` / `InvalidInputException`:** خطای دامنه یا نقض قانون کاربردی (برای مثال موجودی ناکافی یا گذار نامعتبر سفارش).  
    - **`DataAccessException`:** عملیات خواندن یا نوشتن روی لایه ذخیره‌سازی کامل نشده است. در صورت مخلوط کردن این وضعیت با نتیجهٔ خالی، سرویس به اشتباه نتیجه می‌گیرد که رکورد وجود ندارد و کاربر پیام گمراه‌کننده دریافت می‌کند.
 
-4. **یادداشت وضعیت انتقالی برای فاز ۲ و ۳ عضو دوم (`member-2`):**  
-   این سند طراحی هدف معماری لایه‌ای فاز ۳ را نشان می‌دهد. در تاریخچهٔ گیت، تغییرهای بخش سفارش/کاتالوگ/نظرات (عضو اول) پیش‌تر در `develop` ادغام شده‌اند، اما پاک‌سازی `UserRepository.findAll()` و `CartRepository.findByUserId()` (فاز ۲)، انتقال `IdGenerator` از `ProfileMenuHandler` به `UserProfileService` (فاز ۳) و تکمیل `catch (DataAccessException)` در ۶ کلاس CLI عضو دوم (فاز ۳) در شاخه‌های بعدی `member-2` اعمال می‌شوند.
+4. **وضعیت نهایی هم‌ترازی با کد فاز ۳:**  
+   تمام تغییرات معماری لایه‌ای هر دو عضو در کد اعمال و در `develop` ادغام شده‌اند: پاک‌سازی `UserRepository.findAll()` و `CartRepository.findByUserId()`، انتقال `IdGenerator` از `ProfileMenuHandler` به `UserProfileService` (از طریق `AddressBookUseCase.AddressDraft`)، تفکیک `InvalidInputException` در ورود، حذف فیلترهای `findAll()` از سرویس‌های سفارش/کاتالوگ، ذخیره‌ی امتیاز در `ReviewService` و تکمیل مدیریت متمایز `DataAccessException` در همه‌ی کلاس‌های CLI.
