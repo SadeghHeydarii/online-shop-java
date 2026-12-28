@@ -1,6 +1,7 @@
 package org.example.service;
 
 import java.time.LocalDateTime;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.example.exception.DuplicateUserException;
 import org.example.exception.InvalidInputException;
 import org.example.exception.UserNotFoundException;
@@ -26,7 +27,8 @@ class UserProfileServiceTest {
                 "hash1", UserRole.CUSTOMER, LocalDateTime.of(2026, 11, 25, 10, 0)));
         userRepository.save(new User("usr-2", "Sara Rahimi", "sara@aut.ac.ir", "09124445566",
                 "hash2", UserRole.CUSTOMER, LocalDateTime.of(2026, 11, 25, 10, 0)));
-        service = new UserProfileService(userRepository);
+        AtomicInteger seq = new AtomicInteger(1);
+        service = new UserProfileService(userRepository, prefix -> prefix + "-" + seq.getAndIncrement());
     }
 
     @Test
