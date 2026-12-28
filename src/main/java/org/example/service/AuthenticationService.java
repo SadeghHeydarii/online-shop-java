@@ -94,7 +94,7 @@ public class AuthenticationService implements AuthUseCase {
     @Override
     public String login(String identifier, String password) {
         if (identifier == null || password == null) {
-            throw new IllegalArgumentException("Identifier and password cannot be null");
+            throw new InvalidInputException("Identifier and password cannot be null");
         }
         if (identifier.isBlank()) {
             throw new AuthenticationException("Invalid email or password");

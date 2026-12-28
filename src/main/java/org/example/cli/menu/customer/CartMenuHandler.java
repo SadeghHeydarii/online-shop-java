@@ -6,6 +6,7 @@ import java.util.Objects;
 import org.example.cli.io.InputReader;
 import org.example.cli.io.OutputWriter;
 import org.example.cli.view.ProductTablePrinter;
+import org.example.exception.DataAccessException;
 import org.example.exception.ShopException;
 import org.example.model.entity.Cart;
 import org.example.model.entity.Product;
@@ -51,7 +52,13 @@ public class CartMenuHandler {
     public void handleBrowseAndAddToCart(User customer) {
         Objects.requireNonNull(customer, "customer cannot be null");
         out.printHeader("Active Products Catalog");
-        List<Product> products = catalogQuery.getAllActiveProducts();
+        List<Product> products;
+        try {
+            products = catalogQuery.getAllActiveProducts();
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
+            return;
+        }
         if (products.isEmpty()) {
             out.printInfo("No active products available in catalog.");
             return;
@@ -69,6 +76,8 @@ public class CartMenuHandler {
                 out.printSuccess("Added " + qty + " item(s) to your shopping cart!");
             } catch (ShopException | IllegalArgumentException e) {
                 out.printError("Failed to add product to cart: " + e.getMessage());
+            } catch (DataAccessException e) {
+                out.printError("Storage error: " + e.getMessage());
             }
         }
     }
@@ -77,7 +86,13 @@ public class CartMenuHandler {
         Objects.requireNonNull(customer, "customer cannot be null");
         while (true) {
             out.printHeader("My Shopping Cart");
-            Cart cart = cartUseCase.getCart(customer.getId());
+            Cart cart;
+            try {
+                cart = cartUseCase.getCart(customer.getId());
+            } catch (DataAccessException e) {
+                out.printError("Storage error: " + e.getMessage());
+                return;
+            }
             printCart(out, cart);
 
             out.println();
@@ -135,6 +150,8 @@ public class CartMenuHandler {
             out.printSuccess("Product added to cart.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Add to cart failed: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
         }
     }
 
@@ -150,6 +167,8 @@ public class CartMenuHandler {
             out.printSuccess("Item quantity updated.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Update quantity failed: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
         }
     }
 
@@ -164,6 +183,8 @@ public class CartMenuHandler {
             out.printSuccess("Item removed from cart.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Remove failed: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
         }
     }
 
@@ -173,8 +194,12 @@ public class CartMenuHandler {
             return;
         }
         if (in.readBoolean("Are you sure you want to clear all items in your cart?")) {
-            cartUseCase.clearCart(userId);
-            out.printSuccess("Cart cleared successfully.");
+            try {
+                cartUseCase.clearCart(userId);
+                out.printSuccess("Cart cleared successfully.");
+            } catch (DataAccessException e) {
+                out.printError("Storage error: " + e.getMessage());
+            }
         }
     }
 }

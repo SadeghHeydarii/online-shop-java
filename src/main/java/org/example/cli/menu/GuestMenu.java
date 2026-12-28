@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.example.cli.io.InputReader;
 import org.example.cli.io.OutputWriter;
+import org.example.exception.DataAccessException;
 import org.example.exception.ShopException;
 import org.example.model.entity.User;
 import org.example.service.api.AuthUseCase;
@@ -87,6 +88,8 @@ public class GuestMenu implements UnauthenticatedMenu {
                 return Optional.empty();
             } catch (ShopException | IllegalArgumentException e) {
                 out.printError(e.getMessage());
+            } catch (DataAccessException e) {
+                out.printError("Storage error: " + e.getMessage());
             }
         }
     }
@@ -121,6 +124,8 @@ public class GuestMenu implements UnauthenticatedMenu {
             out.printInfo("You may now log in using option 6.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Registration failed: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
         }
     }
 
@@ -135,6 +140,9 @@ public class GuestMenu implements UnauthenticatedMenu {
             return Optional.of(new AuthenticatedSession(user, token));
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Login failed: " + e.getMessage());
+            return Optional.empty();
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
             return Optional.empty();
         }
     }
@@ -151,6 +159,8 @@ public class GuestMenu implements UnauthenticatedMenu {
             out.printSuccess("Password changed. Please log in again.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Password recovery failed: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
         }
     }
 }
