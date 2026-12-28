@@ -1,11 +1,13 @@
 @startuml
+left to right direction
 hide empty members
 hide circle
 skinparam groupInheritance 2
 skinparam classAttributeIconSize 0
 skinparam shadowing false
-skinparam nodesep 24
-skinparam ranksep 34
+skinparam packageStyle rectangle
+skinparam nodesep 16
+skinparam ranksep 42
 
 package "org.example" as entry {
   class Main {
@@ -530,41 +532,41 @@ OrderItem "0..*" --> "1" Quantity : quantity
 PaymentTransaction "0..*" --> "1" Money : amount
 
 ' Exception hierarchy
-ShopException -right-|> RuntimeException
-DataAccessException -right-|> RuntimeException
-IllegalArgumentException -right-|> RuntimeException
-AuthenticationException -right-|> ShopException
-CategoryNotFoundException -right-|> ShopException
-DuplicateUserException -right-|> ShopException
-InsufficientStockException -right-|> ShopException
-InvalidCouponException -right-|> ShopException
-InvalidInputException -right-|> IllegalArgumentException
-InvalidOrderStateException -right-|> ShopException
-OrderNotFoundException -right-|> ShopException
-ProductNotFoundException -right-|> ShopException
-UnauthorizedActionException -right-|> ShopException
-UserNotFoundException -right-|> ShopException
+ShopException --|> RuntimeException
+DataAccessException --|> RuntimeException
+IllegalArgumentException --|> RuntimeException
+AuthenticationException --|> ShopException
+CategoryNotFoundException --|> ShopException
+DuplicateUserException --|> ShopException
+InsufficientStockException --|> ShopException
+InvalidCouponException --|> ShopException
+InvalidInputException --|> IllegalArgumentException
+InvalidOrderStateException --|> ShopException
+OrderNotFoundException --|> ShopException
+ProductNotFoundException --|> ShopException
+UnauthorizedActionException --|> ShopException
+UserNotFoundException --|> ShopException
 
 ' Infrastructure implementations of service.port
 PasswordResetRepository +-- ResetToken
-InMemoryCartRepository .right.|> CartRepository
-InMemoryCategoryRepository .right.|> CategoryRepository
-InMemoryCheckoutSnapshotRepository .right.|> CheckoutSnapshotRepository
-InMemoryCouponRepository .right.|> CouponRepository
-InMemoryCredentialRepository .right.|> CredentialRepository
-InMemoryOrderRepository .right.|> OrderRepository
-InMemoryPasswordResetRepository .right.|> PasswordResetRepository
-InMemoryProductRepository .right.|> ProductRepository
-InMemoryReviewRepository .right.|> ReviewRepository
-InMemorySessionRepository .right.|> SessionRepository
-InMemoryUserRepository .right.|> UserRepository
-RandomVerificationCodeGenerator .right.|> VerificationCodeGenerator
-Sha256PasswordHasher .right.|> PasswordHasher
+InMemoryCartRepository ..|> CartRepository
+InMemoryCategoryRepository ..|> CategoryRepository
+InMemoryCheckoutSnapshotRepository ..|> CheckoutSnapshotRepository
+InMemoryCouponRepository ..|> CouponRepository
+InMemoryCredentialRepository ..|> CredentialRepository
+InMemoryOrderRepository ..|> OrderRepository
+InMemoryPasswordResetRepository ..|> PasswordResetRepository
+InMemoryProductRepository ..|> ProductRepository
+InMemoryReviewRepository ..|> ReviewRepository
+InMemorySessionRepository ..|> SessionRepository
+InMemoryUserRepository ..|> UserRepository
+RandomVerificationCodeGenerator ..|> VerificationCodeGenerator
+Sha256PasswordHasher ..|> PasswordHasher
 Sha256PasswordHasher ..> PasswordUtil
-UuidIdGenerator .right.|> IdGenerator
-CouponDiscountPolicy .right.|> DiscountPolicy
+UuidIdGenerator ..|> IdGenerator
+CouponDiscountPolicy ..|> DiscountPolicy
 CouponDiscountPolicy --> CouponRepository
-FreeShippingPolicy .right.|> ShippingPolicy
-MapProductSortRegistry .right.|> ProductSortRegistry
-MapPaymentGatewayRegistry .right.|> PaymentGatewayRegistry
+FreeShippingPolicy ..|> ShippingPolicy
+MapProductSortRegistry ..|> ProductSortRegistry
+MapPaymentGatewayRegistry ..|> PaymentGatewayRegistry
 @enduml

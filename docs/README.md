@@ -14,9 +14,10 @@ docs/
 ├── layered-architecture/                     # مستندات طراحی و معماری لایه‌ای (فاز سوم)
 │   ├── layer-responsibility-tables.md        # نگاشت لایه‌ها و جداول مسئولیت تمام Use Caseها
 │   ├── layered-architecture.puml             # دیاگرام PlantUML معماری لایه‌ای هدف
+│   ├── layered-architecture.pdf              # خروجی برداری PDF دیاگرام معماری لایه‌ای (بازتولیدشده با PlantUML 1.2026.10)
 │   └── phase3-report-cover.md                # کاور و شناسنامه تیم برای تحویل فاز سوم
 ├── uml/                                      # دیاگرام‌های UML پروژه (PlantUML و PDF)
-│   ├── online-shop-uml-diagrams.pdf          # خروجی PDF دیاگرام‌های UML (نیازمند بازتولید با PlantUML پس از ویرایش .puml)
+│   ├── online-shop-uml-diagrams.pdf          # خروجی برداری PDF دیاگرام‌های UML (بازتولیدشده از .pumlهای فاز ۳)
 │   └── plantuml/                             # سورس‌های متنی PlantUML (همگام‌سازی‌شده با معماری لایه‌ای فاز ۳)
 │       ├── 01-class.puml
 │       ├── 02-object.puml
