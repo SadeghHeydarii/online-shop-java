@@ -1,7 +1,8 @@
 package org.example.service;
 
 import java.math.BigDecimal;
-import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import org.example.exception.InsufficientStockException;
 import org.example.exception.InvalidInputException;
 import org.example.infrastructure.persistence.InMemoryCartRepository;
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CartServicePortTest {
 
+    private Map<String, Cart> store;
     private CartRepository cartRepository;
     private Product laptop;
     private Product mouse;
@@ -25,7 +27,8 @@ class CartServicePortTest {
 
     @BeforeEach
     void setUp() {
-        cartRepository = new InMemoryCartRepository();
+        store = new HashMap<>();
+        cartRepository = new InMemoryCartRepository(store);
         laptop = new Product("p-laptop", "Laptop", "Workstation",
                 new Money(new BigDecimal("1000000.00"), "IRR"), 5, "CAT-1");
         mouse = new Product("p-mouse", "Mouse", "Wireless",
@@ -47,7 +50,8 @@ class CartServicePortTest {
         cartService.addItem("usr-1", "p-laptop", new Quantity(2));
         cartService.addItem("usr-1", "p-mouse", new Quantity(1));
 
-        Cart persisted = cartRepository.findByUserId("usr-1").orElseThrow();
+        Cart persisted = store.get("usr-1");
+        assertNotNull(persisted);
         assertEquals(2, persisted.quantityOf("p-laptop"));
 
         cartService.updateItemQuantity("usr-1", "p-mouse", new Quantity(3));

@@ -91,7 +91,7 @@ class CustomerMenuTest {
         var productRepository = new InMemoryProductRepository();
         var snapshotRepository = new InMemoryCheckoutSnapshotRepository();
 
-        profileService = new UserProfileService(userRepository);
+        profileService = new UserProfileService(userRepository, idGenerator);
         catalogQueryService = new CatalogQueryService(
                 productRepository, categoryRepository, new MapProductSortRegistry(new DefaultNameSort()));
         catalogManagementService = new CatalogManagementService(
@@ -143,7 +143,7 @@ class CustomerMenuTest {
     private CustomerMenu createCustomerMenu(ConsoleIO io) {
         ProductTablePrinter printer = new ProductTablePrinter(io);
         CatalogMenu catalogMenu = new CatalogMenu(catalogQueryService, reviewService, printer, io);
-        ProfileMenuHandler profileHandler = new ProfileMenuHandler(profileService, profileService, idGenerator, io, io);
+        ProfileMenuHandler profileHandler = new ProfileMenuHandler(profileService, profileService, io, io);
         return new CustomerMenu(
                 catalogMenu,
                 new CartMenuHandler(cartService, catalogQueryService, printer, io, io),

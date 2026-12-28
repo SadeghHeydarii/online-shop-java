@@ -2,70 +2,78 @@
 hide footbox
 skinparam shadowing false
 
-participant "customerMenu : CustomerMenu" as customerMenu
+participant "checkoutHandler : CheckoutMenuHandler" as checkoutHandler
 participant "cartService : CartService" as cartService
-participant "userService : UserService" as userService
-participant "orderService : OrderService" as orderService
-participant "productService : ProductService" as productService
+participant "profileHandler : ProfileMenuHandler" as profileHandler
+participant "userProfileService : UserProfileService" as userProfileService
+participant "checkoutService : OrderCheckoutService" as checkoutService
+participant "pricingService : OrderPricingService" as pricingService
+participant "catalogQuery : CatalogQueryService" as catalogQuery
+participant "orderRepo : OrderRepository" as orderRepo
+participant "snapshotRepo : CheckoutSnapshotRepository" as snapshotRepo
+participant "paymentService : OrderPaymentService" as paymentService
+participant "gatewayRegistry : PaymentGatewayRegistry" as gatewayRegistry
+participant "catalogMgmt : CatalogManagementService" as catalogMgmt
 
-activate customerMenu
-customerMenu -> customerMenu : handleCheckout(user)
-customerMenu -> cartService : getCart(user.getId())
-cartService --> customerMenu : cart
-customerMenu -> customerMenu : getLatestProfile(user.getId())
-customerMenu -> userService : getProfile(userId)
-userService --> customerMenu : current
-note over customerMenu
+activate checkoutHandler
+checkoutHandler -> cartService : getCart(user.getId())
+cartService --> checkoutHandler : cart
+checkoutHandler -> profileHandler : loadProfile(user.getId())
+profileHandler -> userProfileService : getProfile(userId)
+userProfileService --> profileHandler : current
+profileHandler --> checkoutHandler : current
+note over checkoutHandler
   Nonempty cart, default address (addressId = null),
   couponCode = "WELCOME20".
 end note
 
-customerMenu -> orderService : checkout(user.getId(), addressId, couponCode)
-activate orderService
-orderService -> cartService : getCart(targetUserId)
-cartService --> orderService : cart
-orderService -> userService : getProfile(targetUserId)
-userService --> orderService : user
-note over orderService : Resolve the default deliveryAddress.
+checkoutHandler -> checkoutService : checkout(user.getId(), addressId, couponCode)
+activate checkoutService
+checkoutService -> cartService : getCart(targetUserId)
+cartService --> checkoutService : cart
+checkoutService -> userProfileService : findUserById(targetUserId)
+userProfileService --> checkoutService : user
+note over checkoutService : Resolve the default deliveryAddress.
 loop Each CartItem
-  orderService -> productService : requireAvailableProduct(\ncartItem.productId(), cartItem.quantity())
+  checkoutService -> catalogQuery : requireAvailableProduct(\ncartItem.productId(), cartItem.quantity())
 end
-note over orderService : Build OrderItem snapshots and apply the coupon.
+checkoutService -> pricingService : calculateOrderTotals(cart, deliveryAddress, couponCode)
+pricingService --> checkoutService : breakdown
 create participant "order : Order" as order
-orderService -> order : Order(orderId, targetUserId, orderItems,\ndeliveryAddress, subtotal, discount, shippingFee,\npayableAmount, LocalDateTime.now())
-note over orderService
-  checkoutSnapshots.put(order.getOrderId(), List.copyOf(cart.getItems()))
-  orderStore.put(order.getOrderId(), order)
-end note
-orderService --> customerMenu : order
-deactivate orderService
+checkoutService -> order : Order(orderId, targetUserId, orderItems,\ndeliveryAddress, subtotal, discount, shippingFee,\npayableAmount, LocalDateTime.now(clock))
+checkoutService -> snapshotRepo : saveSnapshot(order.getOrderId(), cart.getItems())
+checkoutService -> orderRepo : save(order)
+checkoutService --> checkoutHandler : order
+deactivate checkoutService
 
-note over customerMenu
+note over checkoutHandler
   Customer chooses ONLINE_GATEWAY and confirms
   a successful simulation.
 end note
-customerMenu -> orderService : processPayment(user.getId(), order.getOrderId(),\nmethod, simulateSuccess)
-activate orderService
-orderService -> orderService : getOrderDetails(userId, orderId)
-orderService -> orderService : processPayment(orderId, method, simulateSuccess)
-orderService -> orderService : getOrderDetails(orderId)
-orderService -> order : getStatus()
-order --> orderService : PENDING
+checkoutHandler -> paymentService : processPayment(user.getId(), order.getOrderId(),\nmethod, simulateSuccess)
+activate paymentService
+paymentService -> orderRepo : findById(orderId)
+orderRepo --> paymentService : Optional.of(order)
+paymentService -> gatewayRegistry : resolve(method)
+gatewayRegistry --> paymentService : gateway
+paymentService -> order : getStatus()
+order --> paymentService : PENDING
 loop Each OrderItem
-  orderService -> productService : requireAvailableProduct(\nitem.productId(), item.quantity())
+  paymentService -> catalogQuery : requireAvailableProduct(\nitem.productId(), item.quantity())
 end
+note over paymentService : gateway.charge(order, payableAmount, true) -> PaymentResult
 loop Each OrderItem
-  orderService -> productService : adjustStock(item.productId(), -item.quantity().value())
-  orderService -> productService : getProductById(item.productId())
-  productService --> orderService : product
-  note over orderService : Call product.recordSale(item.quantity()).
+  paymentService -> catalogMgmt : adjustStock(item.productId(), -item.quantity().value())
+  paymentService -> catalogMgmt : recordSale(item.productId(), item.quantity())
 end
-note over orderService : Create a SUCCESS PaymentTransaction as tx.
-orderService -> order : recordTransaction(tx)
-orderService -> order : markAsPaid(paymentTime)
-note over orderService : Retrieve and remove the entry from checkoutSnapshots.
-orderService -> cartService : removeCheckedOutItems(order.getUserId(), snapshot)
-orderService --> customerMenu : true
-deactivate orderService
-deactivate customerMenu
+note over paymentService : Create a SUCCESS PaymentTransaction as tx.
+paymentService -> order : recordTransaction(tx)
+paymentService -> order : markAsPaid(paymentTime)
+paymentService -> orderRepo : save(order)
+paymentService -> snapshotRepo : removeSnapshot(order.getOrderId())
+snapshotRepo --> paymentService : Optional.of(snapshot)
+paymentService -> cartService : removeCheckedOutItems(order.getUserId(), snapshot)
+paymentService --> checkoutHandler : true
+deactivate paymentService
+deactivate checkoutHandler
 @enduml

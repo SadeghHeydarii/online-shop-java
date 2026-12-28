@@ -138,7 +138,7 @@ class EndToEndFlowTest {
         recoveryService = new PasswordRecoveryService(
                 userRepository, credentialRepository, sessionRepository, passwordResetRepository,
                 passwordHasher, new RandomVerificationCodeGenerator(), clock);
-        profileService = new UserProfileService(userRepository);
+        profileService = new UserProfileService(userRepository, idGenerator);
         catalogQueryService = new CatalogQueryService(productRepository, categoryRepository, sortRegistry);
         catalogManagementService = new CatalogManagementService(
                 productRepository, categoryRepository, idGenerator, clock);
@@ -370,7 +370,7 @@ class EndToEndFlowTest {
             ConsoleIO io = new ConsoleIO(in, new PrintStream(out, true, StandardCharsets.UTF_8));
             ProductTablePrinter tablePrinter = new ProductTablePrinter(io);
             CatalogMenu catalogMenu = new CatalogMenu(catalogQueryService, reviewService, tablePrinter, io);
-            ProfileMenuHandler profileHandler = new ProfileMenuHandler(profileService, profileService, idGenerator, io, io);
+            ProfileMenuHandler profileHandler = new ProfileMenuHandler(profileService, profileService, io, io);
 
             GuestMenu guestMenu = new GuestMenu(authService, recoveryService, catalogMenu, io, io);
             CustomerMenu customerMenu = new CustomerMenu(

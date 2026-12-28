@@ -4,8 +4,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.example.exception.AuthenticationException;
+import org.example.exception.DataAccessException;
 import org.example.exception.DuplicateUserException;
 import org.example.exception.InvalidInputException;
 import org.example.infrastructure.persistence.InMemoryCredentialRepository;
@@ -87,5 +89,56 @@ class AuthenticationServiceTest {
         assertNull(authService.getAuthenticatedUser(token));
         assertThrows(AuthenticationException.class,
                 () -> authService.login("ali@aut.ac.ir", "Secret@1"));
+    }
+
+    @Test
+    void throwsInvalidInputExceptionOnNullLoginInputs() {
+        assertThrows(InvalidInputException.class, () -> authService.login(null, "Secret@1"));
+        assertThrows(InvalidInputException.class, () -> authService.login("ali@aut.ac.ir", null));
+    }
+
+    @Test
+    void propagatesDataAccessExceptionFromUserRepositoryOnLogin() {
+        UserRepository failingRepo = new UserRepository() {
+            @Override
+            public Optional<User> findById(String userId) {
+                throw new DataAccessException("read failed");
+            }
+
+            @Override
+            public Optional<User> findByIdentifier(String identifier) {
+                throw new DataAccessException("lookup failed");
+            }
+
+            @Override
+            public boolean existsByEmail(String email) {
+                throw new DataAccessException("email check failed");
+            }
+
+            @Override
+            public boolean existsByPhone(String phone) {
+                throw new DataAccessException("phone check failed");
+            }
+
+            @Override
+            public boolean existsByPhoneExcludingUser(String phone, String excludedUserId) {
+                throw new DataAccessException("phone exclude check failed");
+            }
+
+            @Override
+            public void save(User user) {
+                throw new DataAccessException("save failed");
+            }
+        };
+        AuthenticationService failingAuth = new AuthenticationService(
+                failingRepo,
+                credentialRepository,
+                sessionRepository,
+                passwordHasher,
+                prefix -> prefix + "-1",
+                Clock.fixed(Instant.parse("2026-11-25T14:00:00Z"), ZoneOffset.UTC)
+        );
+
+        assertThrows(DataAccessException.class, () -> failingAuth.login("ali@aut.ac.ir", "Secret@1"));
     }
 }

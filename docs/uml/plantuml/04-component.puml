@@ -2,34 +2,50 @@
 skinparam shadowing false
 
 component "Online Shop" as app {
-  component "org.example.Main" as Main
-  component "org.example.cli\norg.example.cli.menu" as cli
-  component "org.example.service" as services
-  component "org.example.service.port" as ports
-  component "org.example.infrastructure.persistence" as persistence
-  component "org.example.infrastructure.security" as security
-  component "org.example.model.entity\norg.example.model.vo\norg.example.model.enums" as model
-  component "org.example.exception" as exceptions
-  component "org.example.util.DataSeeder" as DataSeeder
+  component "org.example.Main\n(Composition Root)" as Main
+  component "org.example.cli\ncli.io / cli.view\ncli.menu.*" as cli
+  component "org.example.service.api\n(Inbound & Inter-Service APIs)" as api
+  component "org.example.service\n(Application Services)" as services
+  component "org.example.service.port\n(11 Repos + 10 Ports)" as ports
+  component "org.example.infrastructure.persistence\n(In-Memory Repositories)" as persistence
+  component "org.example.infrastructure.security\n(ID, Hasher, Code Gen)" as security
+  component "org.example.infrastructure.catalog\n(Sort Strategies & Registry)" as catalogInfra
+  component "org.example.infrastructure.payment\n(Gateways & Registry)" as paymentInfra
+  component "org.example.infrastructure.pricing\n(Coupon & Shipping Policies)" as pricingInfra
+  component "org.example.infrastructure.seed\n(ApplicationDataSeeder)" as seeder
+  component "org.example.model.entity\nmodel.vo / model.enums" as model
+  component "org.example.exception\n(ShopException & DataAccessException)" as exceptions
   component "org.example.util.PasswordUtil" as PasswordUtil
 }
 
-Main ..> cli : starts menus
+Main ..> cli : wires and starts menus
 Main ..> services : constructs
-Main ..> model : types the maps
-Main ..> DataSeeder : seeds maps
-DataSeeder ..> services : adds products
-DataSeeder ..> model : creates seed data
-DataSeeder ..> PasswordUtil : hashes passwords
-cli ..> services : calls
-cli ..> model : reads and constructs values
-cli ..> exceptions : handles
+Main ..> persistence : constructs
+Main ..> security : constructs
+Main ..> catalogInfra : constructs
+Main ..> paymentInfra : constructs
+Main ..> pricingInfra : constructs
+Main ..> seeder : runs startup seed
+
+cli ..> api : calls use cases
+cli ..> model : reads domain values
+cli ..> exceptions : handles domain & storage errors
+
+services ..|> api : implements
+services ..> ports : depends on abstractions
 services ..> model : manages
 services ..> exceptions : throws
-services ..> PasswordUtil : hashes and verifies
-persistence ..> ports : implements repository interfaces
+
+persistence ..|> ports : implements repository ports
 persistence ..> model : stores domain objects
-security ..> ports : implements security interfaces
+persistence ..> exceptions : throws DataAccessException on failure
+security ..|> ports : implements security ports
 security ..> PasswordUtil : Sha256PasswordHasher delegates
+catalogInfra ..|> ports : implements sort ports
+paymentInfra ..|> ports : implements gateway ports
+pricingInfra ..|> ports : implements pricing ports
+pricingInfra ..> ports : reads CouponRepository
+seeder ..> ports : seeds users, credentials, categories, coupons
+seeder ..> services : registers products via CatalogManagementService
 ports ..> model : uses domain types
 @enduml

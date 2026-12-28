@@ -11,6 +11,7 @@ import org.example.cli.io.OutputWriter;
 import org.example.cli.menu.AuthenticatedMenu;
 import org.example.cli.menu.AuthenticatedSession;
 import org.example.cli.menu.UnauthenticatedMenu;
+import org.example.exception.DataAccessException;
 import org.example.model.entity.User;
 import org.example.model.enums.UserRole;
 import org.example.service.api.AuthUseCase;
@@ -89,6 +90,9 @@ public class MainMenuController {
                 }
 
                 handleLogout();
+            } catch (DataAccessException e) {
+                out.printError("Storage error: " + e.getMessage());
+                break;
             } catch (NoSuchElementException e) {
                 out.println();
                 break;
