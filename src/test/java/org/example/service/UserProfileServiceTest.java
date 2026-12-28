@@ -1,7 +1,9 @@
 package org.example.service;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.example.exception.DataAccessException;
 import org.example.exception.DuplicateUserException;
 import org.example.exception.InvalidInputException;
 import org.example.exception.UserNotFoundException;
@@ -9,6 +11,7 @@ import org.example.infrastructure.persistence.InMemoryUserRepository;
 import org.example.model.entity.User;
 import org.example.model.enums.UserRole;
 import org.example.model.vo.Address;
+import org.example.service.api.AddressBookUseCase.AddressDraft;
 import org.example.service.port.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,5 +72,58 @@ class UserProfileServiceTest {
 
         service.removeAddress("usr-1", "addr-1");
         assertEquals(1, service.getProfile("usr-1").getAddresses().size());
+    }
+
+    @Test
+    void generatesAddressIdAndPersistsDraftAndRejectsNullDraft() {
+        AddressDraft draft = new AddressDraft(
+                "Ali", "09121112233", "Tehran", "Tehran",
+                "Enghelab St", "1122334455", "Campus", true
+        );
+
+        Address created = service.addAddress("usr-1", draft);
+
+        assertEquals("addr-1", created.addressId());
+        assertEquals("Campus", created.title());
+        assertEquals("addr-1", service.getProfile("usr-1").getDefaultAddress().orElseThrow().addressId());
+        assertThrows(InvalidInputException.class, () -> service.addAddress("usr-1", (AddressDraft) null));
+    }
+
+    @Test
+    void propagatesDataAccessExceptionWithoutMappingToUserNotFound() {
+        UserRepository failingRepo = new UserRepository() {
+            @Override
+            public Optional<User> findById(String userId) {
+                throw new DataAccessException("storage offline");
+            }
+
+            @Override
+            public Optional<User> findByIdentifier(String identifier) {
+                throw new DataAccessException("storage offline");
+            }
+
+            @Override
+            public boolean existsByEmail(String email) {
+                throw new DataAccessException("storage offline");
+            }
+
+            @Override
+            public boolean existsByPhone(String phone) {
+                throw new DataAccessException("storage offline");
+            }
+
+            @Override
+            public boolean existsByPhoneExcludingUser(String phone, String excludedUserId) {
+                throw new DataAccessException("storage offline");
+            }
+
+            @Override
+            public void save(User user) {
+                throw new DataAccessException("storage offline");
+            }
+        };
+        UserProfileService failingService = new UserProfileService(failingRepo, prefix -> prefix + "-1");
+
+        assertThrows(DataAccessException.class, () -> failingService.getProfile("usr-1"));
     }
 }
