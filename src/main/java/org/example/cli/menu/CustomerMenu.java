@@ -9,6 +9,7 @@ import org.example.cli.menu.customer.CheckoutMenuHandler;
 import org.example.cli.menu.customer.OrderHistoryMenuHandler;
 import org.example.cli.menu.customer.ProfileMenuHandler;
 import org.example.cli.menu.customer.ReviewMenuHandler;
+import org.example.exception.DataAccessException;
 import org.example.exception.ShopException;
 import org.example.model.entity.User;
 import org.example.model.enums.UserRole;
@@ -62,7 +63,13 @@ public class CustomerMenu implements AuthenticatedMenu {
         }
 
         while (true) {
-            User current = profileHandler.loadProfile(user.getId());
+            User current;
+            try {
+                current = profileHandler.loadProfile(user.getId());
+            } catch (DataAccessException e) {
+                out.printError("Storage error: " + e.getMessage());
+                return;
+            }
             out.printHeader("Customer Dashboard - Welcome, " + current.getFullName());
             out.println("1. Browse Catalog & Add to Cart");
             out.println("2. View & Manage Shopping Cart");
@@ -95,6 +102,8 @@ public class CustomerMenu implements AuthenticatedMenu {
                 return;
             } catch (ShopException | IllegalArgumentException e) {
                 out.printError(e.getMessage());
+            } catch (DataAccessException e) {
+                out.printError("Storage error: " + e.getMessage());
             }
         }
     }

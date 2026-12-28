@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import org.example.cli.io.InputReader;
 import org.example.cli.io.OutputWriter;
+import org.example.exception.DataAccessException;
 import org.example.exception.ShopException;
 import org.example.model.entity.User;
 import org.example.model.vo.Address;
@@ -53,7 +54,13 @@ public class ProfileMenuHandler {
     public void handleProfileManagement(User customer) {
         Objects.requireNonNull(customer, "customer cannot be null");
         while (true) {
-            User current = loadProfile(customer.getId());
+            User current;
+            try {
+                current = loadProfile(customer.getId());
+            } catch (DataAccessException e) {
+                out.printError("Storage error: " + e.getMessage());
+                return;
+            }
             out.printHeader("My Profile & Address Book");
             out.println("Full Name:    " + current.getFullName());
             out.println("Email:        " + current.getEmail());
@@ -104,6 +111,8 @@ public class ProfileMenuHandler {
             out.printSuccess("Address '" + title + "' added successfully.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Failed to add address: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
         }
     }
 
@@ -115,6 +124,8 @@ public class ProfileMenuHandler {
             out.printSuccess("Profile updated successfully.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Profile update failed: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
         }
     }
 
@@ -130,6 +141,8 @@ public class ProfileMenuHandler {
             out.printSuccess("Address removed.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Failed to remove address: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
         }
     }
 
@@ -145,11 +158,19 @@ public class ProfileMenuHandler {
             out.printSuccess("Default address updated.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Failed to set default address: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
         }
     }
 
     private void promptEditAddress(String userId) {
-        List<Address> addresses = loadProfile(userId).getAddresses();
+        List<Address> addresses;
+        try {
+            addresses = loadProfile(userId).getAddresses();
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
+            return;
+        }
         if (addresses.isEmpty()) {
             out.printInfo("Address book is empty.");
             return;
@@ -179,6 +200,8 @@ public class ProfileMenuHandler {
             out.printSuccess("Address updated successfully.");
         } catch (ShopException | IllegalArgumentException e) {
             out.printError("Address update failed: " + e.getMessage());
+        } catch (DataAccessException e) {
+            out.printError("Storage error: " + e.getMessage());
         }
     }
 
